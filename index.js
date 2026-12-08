@@ -256,6 +256,7 @@ async function handleMessage(sock, msg, flags) {
 
     const isGrp = isGroup(jid);
     const owner = isOwner(sender, config.ownerNumber);
+    logLine('📩 msg in ' + jid + ' from=' + sender + ' fromMe=' + !!msg.key.fromMe + ' owner=' + owner + ' text=' + (text || '').slice(0, 80));
 
     // Private mode: only the owner can use the bot.
     if (s.mode === 'private' && !owner) return;
