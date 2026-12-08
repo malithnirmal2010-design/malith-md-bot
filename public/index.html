@@ -1,58 +1,231 @@
 <!DOCTYPE html>
-<html lang="si">
+<html lang="si" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Malith-MD — Pair Your WhatsApp</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Arial, sans-serif; background: #0b141a; color: #e9edef; display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: 16px; }
-  .card { background: #111b21; border: 1px solid #222d34; border-radius: 16px; padding: 28px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
-  h1 { margin: 0 0 4px; font-size: 26px; color: #25d366; }
-  p.sub { color: #8696a0; margin: 0 0 20px; font-size: 14px; }
-  input { width: 100%; padding: 14px; font-size: 17px; border-radius: 10px; border: 1px solid #2a3942; background: #202c33; color: #e9edef; outline: none; }
-  input:focus { border-color: #25d366; }
-  button { width: 100%; margin-top: 12px; padding: 14px; font-size: 17px; font-weight: bold; border: none; border-radius: 10px; background: #25d366; color: #062e16; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: wait; }
-  #code { display: none; margin-top: 20px; }
-  #code .digits { font-size: 34px; letter-spacing: 6px; font-weight: bold; color: #25d366; background: #0b141a; border: 1px dashed #25d366; border-radius: 10px; padding: 12px; }
-  #code p { font-size: 13px; color: #8696a0; }
-  #error { display: none; margin-top: 14px; color: #f15c6d; font-size: 14px; }
-  ol { text-align: left; font-size: 13px; color: #8696a0; margin: 20px 0 0; padding-left: 20px; }
-  .warn { margin-top: 18px; font-size: 12px; color: #f15c6d; }
+  :root {
+    --bg: #07110b;
+    --bg2: #0b1a10;
+    --card: #101f16;
+    --card2: #0d1a12;
+    --border: #1e3325;
+    --text: #eafff1;
+    --muted: #9db8a6;
+    --green: #22c55e;
+    --green2: #16a34a;
+    --green-soft: rgba(34,197,94,.14);
+    --danger: #f87171;
+    --input: #0a1710;
+    --shadow: 0 10px 40px rgba(0,0,0,.55);
+  }
+  html[data-theme="light"] {
+    --bg: #f2f7f3;
+    --bg2: #e7f1e9;
+    --card: #ffffff;
+    --card2: #f4faf5;
+    --border: #d5e5d9;
+    --text: #10231a;
+    --muted: #55705f;
+    --green: #16a34a;
+    --green2: #15803d;
+    --green-soft: rgba(22,163,74,.12);
+    --danger: #dc2626;
+    --input: #f2f7f3;
+    --shadow: 0 10px 30px rgba(16,35,26,.12);
+  }
+  body { margin: 0; font-family: Arial, sans-serif; background: var(--bg); color: var(--text); }
+  a { color: var(--green); text-decoration: none; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 0 16px 40px; }
+
+  /* top bar */
+  header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .nav { max-width: 480px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-size: 20px; font-weight: bold; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .logo span { color: var(--green); }
+  .navlinks { display: flex; gap: 14px; font-size: 13px; }
+  .navlinks a { color: var(--muted); }
+  .theme-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+
+  /* hero */
+  .hero { text-align: center; padding: 34px 0 8px; }
+  .badge { display: inline-block; background: var(--green-soft); color: var(--green); border: 1px solid var(--green); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: bold; }
+  .hero h1 { font-size: 30px; line-height: 1.2; margin: 16px 0 8px; }
+  .hero h1 em { color: var(--green); font-style: normal; }
+  .hero p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 18px; }
+  .hero-btns { display: flex; gap: 10px; justify-content: center; }
+  .btn-primary, .btn-ghost { padding: 12px 20px; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; border: none; }
+  .btn-primary { background: linear-gradient(135deg, var(--green), var(--green2)); color: #fff; box-shadow: 0 6px 20px rgba(34,197,94,.35); }
+  .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 22px 0; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 4px; text-align: center; }
+  .stat b { display: block; font-size: 19px; color: var(--green); }
+  .stat span { font-size: 11px; color: var(--muted); }
+
+  /* pair card */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 24px 20px; box-shadow: var(--shadow); }
+  .card h2 { margin: 0 0 4px; font-size: 20px; text-align: center; }
+  .card .sub { color: var(--muted); margin: 0 0 18px; font-size: 13px; text-align: center; }
+  input { width: 100%; padding: 14px; font-size: 17px; border-radius: 12px; border: 1px solid var(--border); background: var(--input); color: var(--text); outline: none; }
+  input:focus { border-color: var(--green); }
+  #btn { width: 100%; margin-top: 12px; padding: 14px; font-size: 17px; font-weight: bold; border: none; border-radius: 12px; background: linear-gradient(135deg, var(--green), var(--green2)); color: #fff; cursor: pointer; }
+  #btn:disabled { opacity: .5; cursor: wait; }
+  #code { display: none; margin-top: 20px; text-align: center; }
+  #code .digits { font-size: 34px; letter-spacing: 6px; font-weight: bold; color: var(--green); background: var(--bg2); border: 1px dashed var(--green); border-radius: 12px; padding: 12px; }
+  #code p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  #error { display: none; margin-top: 14px; color: var(--danger); font-size: 14px; text-align: center; }
+  .qr { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 18px; text-align: center; }
+  .qr h3 { font-size: 15px; margin: 0 0 10px; }
+  #qrbox { background: #fff; border-radius: 12px; padding: 10px; display: inline-block; min-width: 200px; min-height: 200px; }
+  #qrmsg { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  #qrbtn { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; font-size: 14px; cursor: pointer; }
+  .warn { margin-top: 18px; font-size: 12px; color: var(--danger); text-align: center; line-height: 1.5; }
+
+  /* sections */
+  section { margin-top: 34px; }
+  section h2 { font-size: 21px; margin: 0 0 4px; text-align: center; }
+  section .sec-sub { color: var(--muted); font-size: 13px; text-align: center; margin: 0 0 16px; }
+  .features { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .feat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .feat .ico { font-size: 22px; }
+  .feat b { display: block; margin: 6px 0 4px; font-size: 14px; }
+  .feat p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .steps { counter-reset: step; display: grid; gap: 10px; }
+  .step { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 14px 14px 52px; position: relative; }
+  .step::before { counter-increment: step; content: counter(step); position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: #fff; font-weight: bold; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .step b { display: block; font-size: 14px; margin-bottom: 3px; }
+  .step p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  details { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; font-size: 13px; }
+  details summary { cursor: pointer; font-weight: bold; }
+  details p { color: var(--muted); line-height: 1.6; margin: 8px 0 0; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 36px; line-height: 1.7; }
 </style>
 </head>
 <body>
-<div class="card">
-  <h1>🌟 Malith-MD</h1>
-  <p class="sub">WhatsApp Bot — Pair your number</p>
-
-  <input id="number" type="tel" placeholder="947XXXXXXXX (country code ekka)" autocomplete="off">
-  <button id="btn" onclick="getCode()">Get Pairing Code</button>
-
-  <div id="code">
-    <div class="digits" id="digits"></div>
-    <p>WhatsApp open karala: <b>Settings → Linked Devices → Link a device → Link with phone number instead</b> — code eka type karanna. Code eka minute 1k witharai valid.</p>
+<header>
+  <div class="nav">
+    <div class="logo">🌟 Malith<span>-MD</span></div>
+    <div class="navlinks">
+      <a href="#pair">Pair</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">☀️ Light</button>
   </div>
-  <div id="error"></div>
+</header>
 
-  <div style="margin-top:20px; border-top:1px solid #222d34; padding-top:16px;">
-    <p style="font-size:14px; color:#e9edef; margin:0 0 10px;">QR code eken pair karanna:</p>
-    <div id="qrbox" style="background:#fff; border-radius:10px; padding:10px; display:inline-block; min-width:200px; min-height:200px;"></div>
-    <p id="qrmsg" style="font-size:13px; color:#8696a0;">QR eka load wenawa...</p>
-    <button id="qrbtn" onclick="loadQR()" style="background:#202c33; color:#e9edef;">QR Refresh</button>
+<div class="wrap">
+  <div class="hero">
+    <span class="badge">FREE • NO CARD • PUBLIC BOT</span>
+    <h1>Your WhatsApp, <em>automated</em> by Malith-MD.</h1>
+    <p>Number eka dala pairing code eka ganna — bot eka oyage WhatsApp ekata connect karanna. Commands 94k, menus 5k, okkoma free.</p>
+    <div class="hero-btns">
+      <button class="btn-primary" onclick="document.getElementById('pair').scrollIntoView({behavior:'smooth'})">Get Pair Code</button>
+      <button class="btn-ghost" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">Features</button>
+    </div>
   </div>
 
-  <ol>
-    <li>Number eka country code ekka denna (+ nathuwa).</li>
-    <li>"Get Pairing Code" click karanna.</li>
-    <li>Code eka WhatsApp eke type karanna.</li>
-  </ol>
-  <p class="warn">⚠️ Password ekak, SESSION_ID ekak, creds.json ekak me site eka illanne na — kawruth ewa illuwoth denna epa.</p>
+  <div class="stats">
+    <div class="stat"><b>94</b><span>Commands</span></div>
+    <div class="stat"><b>5</b><span>Menus</span></div>
+    <div class="stat"><b>100%</b><span>Free</span></div>
+    <div class="stat"><b>QR + Code</b><span>Pairing</span></div>
+  </div>
+
+  <div class="card" id="pair">
+    <h2>🔗 Link your bot</h2>
+    <p class="sub">Number eka dala code eka ganna, WhatsApp eke type karanna.</p>
+
+    <input id="number" type="tel" placeholder="947XXXXXXXX (country code ekka)" autocomplete="off">
+    <button id="btn" onclick="getCode()">Get Pairing Code</button>
+
+    <div id="code">
+      <div class="digits" id="digits"></div>
+      <p>WhatsApp open karala: <b>Settings → Linked Devices → Link a device → Link with phone number instead</b> — code eka type karanna. Code eka minute 1k witharai valid.</p>
+    </div>
+    <div id="error"></div>
+
+    <div class="qr">
+      <h3>QR code eken pair karanna:</h3>
+      <div id="qrbox"></div>
+      <p id="qrmsg">QR eka load wenawa...</p>
+      <button id="qrbtn" onclick="loadQR()">QR Refresh</button>
+    </div>
+
+    <p class="warn">⚠️ Password ekak, SESSION_ID ekak, creds.json ekak me site eka illanne na — kawruth ewa illuwoth denna epa.</p>
+  </div>
+
+  <section id="features">
+    <h2>Everything you need</h2>
+    <p class="sec-sub">Malith-MD eke thiyena dewal</p>
+    <div class="features">
+      <div class="feat"><div class="ico">⚡</div><b>Instant Pairing</b><p>Code eken hari QR eken hari second ganakin pair karanna.</p></div>
+      <div class="feat"><div class="ico">🤖</div><b>94 Commands</b><p>Main, Download, Group, Tools, Owner — menus 5k okkoma.</p></div>
+      <div class="feat"><div class="ico">🛡️</div><b>Group Tools</b><p>Tagall, antilink, antispam, welcome, admin controls.</p></div>
+      <div class="feat"><div class="ico">🎵</div><b>Downloads</b><p>Song, video, TikTok, FB, IG — download commands.</p></div>
+      <div class="feat"><div class="ico">⚙️</div><b>Custom Settings</b><p>Prefix, mode, reminders, group settings — oyata ona widiyata.</p></div>
+      <div class="feat"><div class="ico">🔒</div><b>Secure Sessions</b><p>Site eka password hari session file hari illanne na.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Get started in 3 steps</h2>
+    <p class="sec-sub">Pair karanna lesi</p>
+    <div class="steps">
+      <div class="step"><b>Number eka danna</b><p>WhatsApp number eka country code ekka denna (+ nathuwa). Example: 947XXXXXXXX</p></div>
+      <div class="step"><b>Code eka ganna</b><p>"Get Pairing Code" click karanna. Code eka screen eke penawa.</p></div>
+      <div class="step"><b>WhatsApp eke type karanna</b><p>Settings → Linked Devices → Link with phone number instead — code eka minute 1k athulatha type karanna.</p></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2>Frequently asked questions</h2>
+    <p class="sec-sub">Prashna thiyenawada?</p>
+    <details>
+      <summary>Bot eka free da?</summary>
+      <p>Ow, Malith-MD public bot eka free. Card ekak one na, payment ekak na.</p>
+    </details>
+    <details>
+      <summary>Code eka weda karanne nathnam mokada karanne?</summary>
+      <p>Code eka minute 1k witharai valid. Aluth code ekak aragena ikmanata type karanna. Number eka site eke dala thiyena number ekamai WhatsApp account eke thiyenne kiyala balanna.</p>
+    </details>
+    <details>
+      <summary>QR eken pair karanna puluwanda?</summary>
+      <p>Ow — udin thiyena QR eka WhatsApp eke Linked Devices → Link a device walin scan karanna. QR eka kawruth ekka share karanna epa.</p>
+    </details>
+    <details>
+      <summary>Bot eke commands monawada?</summary>
+      <p>Commands 94k thiyenawa — Main (23), Download (12), Group (29), Tools (20), Owner (10). Pair wunata passe <b>@menu</b> kiyala type karanna.</p>
+    </details>
+    <details>
+      <summary>Mage number eka safe da?</summary>
+      <p>Site eka oyage password hari session file hari gannne na. Bot eka pair karanna ona wenne code eka witharai. Main number eka bot ekata pair karanna kalin ban risk eka gana hithanna.</p>
+    </details>
+  </section>
+
+  <footer>
+    🌟 <b>Malith-MD</b> — Public WhatsApp Bot<br>
+    Made for everyone. Pair karanna, @menu kiyanna, enjoy karanna.
+  </footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
+function toggleTheme() {
+  const html = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  if (html.getAttribute('data-theme') === 'dark') {
+    html.setAttribute('data-theme', 'light');
+    btn.textContent = '🌙 Dark';
+  } else {
+    html.setAttribute('data-theme', 'dark');
+    btn.textContent = '☀️ Light';
+  }
+}
 async function loadQR() {
   const box = document.getElementById('qrbox');
   const msg = document.getElementById('qrmsg');
