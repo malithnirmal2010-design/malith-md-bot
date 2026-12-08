@@ -36,6 +36,13 @@
   </div>
   <div id="error"></div>
 
+  <div style="margin-top:20px; border-top:1px solid #222d34; padding-top:16px;">
+    <p style="font-size:14px; color:#e9edef; margin:0 0 10px;">QR code eken pair karanna:</p>
+    <div id="qrbox" style="background:#fff; border-radius:10px; padding:10px; display:inline-block; min-width:200px; min-height:200px;"></div>
+    <p id="qrmsg" style="font-size:13px; color:#8696a0;">QR eka load wenawa...</p>
+    <button id="qrbtn" onclick="loadQR()" style="background:#202c33; color:#e9edef;">QR Refresh</button>
+  </div>
+
   <ol>
     <li>Number eka country code ekka denna (+ nathuwa).</li>
     <li>"Get Pairing Code" click karanna.</li>
@@ -44,6 +51,25 @@
   <p class="warn">⚠️ Password ekak, SESSION_ID ekak, creds.json ekak me site eka illanne na — kawruth ewa illuwoth denna epa.</p>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+async function loadQR() {
+  const box = document.getElementById('qrbox');
+  const msg = document.getElementById('qrmsg');
+  try {
+    const r = await fetch('/qr-string');
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Error');
+    box.innerHTML = '';
+    new QRCode(box, { text: data.qr, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+    msg.textContent = 'WhatsApp eke Linked Devices → Link a device walin me QR eka scan karanna. QR eka kawruth ekka share karanna epa.';
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+}
+loadQR();
+setInterval(loadQR, 20000);
+</script>
 <script>
 async function getCode() {
   const btn = document.getElementById('btn');

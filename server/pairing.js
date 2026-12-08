@@ -6,13 +6,24 @@
 const express = require('express');
 const path = require('path');
 
-function createPairingServer(getSocket, sessions, ensureConnected) {
+function createPairingServer(getSocket, sessions, ensureConnected, getQR) {
   const app = express();
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', bot: 'Malith-MD', version: '2.0.0' });
+  });
+
+  // GET /qr-string -> { qr: "..." } — latest QR string for the site's
+  // QR option. The QR is a login code: never share or screenshot it
+  // to anyone else; only scan it with your own WhatsApp.
+  app.get('/qr-string', (req, res) => {
+    const qr = getQR && getQR();
+    if (!qr) {
+      return res.status(503).json({ error: 'QR code eka thama ready na — tikak innna, passe refresh karanna.' });
+    }
+    res.json({ qr });
   });
 
   // POST /pair  { number: "947XXXXXXXX" }  ->  { code: "1234-5678" }

@@ -28,6 +28,7 @@ const ALL_COMMANDS = { ...mainCmds, ...downloadCmds, ...groupCmds, ...toolsCmds,
 
 let sock = null;
 const sessions = new Set(); // numbers paired through the website
+let lastQR = null; // latest QR string from WhatsApp (for the site's QR option)
 
 // ---------- connection state / reconnect ----------
 // A failed link attempt can close the WhatsApp socket (and a logout
@@ -65,7 +66,7 @@ async function ensureConnected() {
 }
 
 // ---------- pairing website ----------
-const app = createPairingServer(() => sock, sessions, ensureConnected);
+const app = createPairingServer(() => sock, sessions, ensureConnected, () => lastQR);
 app.listen(config.port, () => {
   console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
 });
@@ -292,6 +293,7 @@ async function connect() {
     const { connection, lastDisconnect, qr } = update;
     if (connection) connectionState = connection;
     if (qr) {
+      lastQR = qr;
       console.log('📱 QR code — WhatsApp > Linked Devices > Link a device > scan:');
       qrcode.generate(qr, { small: true });
       console.log('...or use the pairing site: http://localhost:' + config.port + ' (number eka dala 8-digit code eka ganna)');
