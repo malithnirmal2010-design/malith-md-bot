@@ -236,8 +236,11 @@ function makeCtx(sock, msg, jid, sender, senderName, args, body, flags) {
 async function handleMessage(sock, msg, flags) {
   try {
     const jid = msg.key.remoteJid;
-    if (!jid || msg.key.fromMe) return;
+    if (!jid) return;
     const sender = msg.key.participant || jid;
+    // Ignore messages sent from the linked phone itself, EXCEPT the owner's own
+    // commands — otherwise the owner can never test or use their own bot.
+    if (msg.key.fromMe && !isOwner(sender, config.ownerNumber)) return;
     const senderName = msg.pushName || sender.split('@')[0];
     const s = settings.load();
     const prefix = s.prefix || config.prefix;
