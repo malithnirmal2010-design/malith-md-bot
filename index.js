@@ -29,8 +29,43 @@ const ALL_COMMANDS = { ...mainCmds, ...downloadCmds, ...groupCmds, ...toolsCmds,
 let sock = null;
 const sessions = new Set(); // numbers paired through the website
 
+// ---------- connection state / reconnect ----------
+// A failed link attempt can close the WhatsApp socket (and a logout
+// invalidates the session). Keep the bot able to recover on its own:
+// always reconnect, clear a logged-out session, and let the pairing
+// site trigger a reconnect + retry instead of failing with
+// "Connection Closed".
+const fs = require('fs');
+let connectionState = 'connecting'; // 'connecting' | 'open' | 'close'
+let reconnectTimer = null;
+let connectInProgress = false;
+
+function scheduleReconnect(ms) {
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect().catch((e) => {
+      console.error('Reconnect failed:', e.message);
+      scheduleReconnect(5000);
+    });
+  }, ms);
+}
+
+// Make sure the WhatsApp socket is usable. If it is closed, start a
+// fresh connection and wait a little for it to come up.
+async function ensureConnected() {
+  if (connectionState !== 'close' && sock) return true;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  await connect().catch((e) => console.error('Reconnect failed:', e.message));
+  for (let i = 0; i < 20; i++) {
+    if (connectionState !== 'close' && sock) return true;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return connectionState !== 'close' && !!sock;
+}
+
 // ---------- pairing website ----------
-const app = createPairingServer(() => sock, sessions);
+const app = createPairingServer(() => sock, sessions, ensureConnected);
 app.listen(config.port, () => {
   console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
 });
@@ -235,6 +270,10 @@ function handlePollUpdate(msg) {
 
 // ---------- connect ----------
 async function connect() {
+  if (connectInProgress) return;
+  connectInProgress = true;
+  connectionState = 'connecting';
+  try {
   const { state, saveCreds } = await useMultiFileAuthState(config.sessionDir);
   const { version } = await fetchLatestBaileysVersion();
   console.log('🔌 Malith-MD v' + config.version + ' starting... (Baileys ' + version.join('.') + ')');
@@ -251,6 +290,7 @@ async function connect() {
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;
+    if (connection) connectionState = connection;
     if (qr) {
       console.log('📱 QR code — WhatsApp > Linked Devices > Link a device > scan:');
       qrcode.generate(qr, { small: true });
@@ -267,10 +307,15 @@ async function connect() {
         : 0;
       console.log('❌ Connection closed (code ' + code + '). Reconnecting in 5s...');
       if (code === DisconnectReason.loggedOut) {
-        console.log('⚠️ Logged out — ./session folder eka delete karala ayeth pair karanna.');
-        return;
+        // Logged out = session is dead. Clear it so the next connect
+        // starts fresh and can be paired again, instead of staying
+        // stuck on "Connection Closed" forever.
+        console.log('⚠️ Logged out — session eka clear karala ayeth pair karanna puluwan widiyata hadanawa.');
+        try { fs.rmSync(config.sessionDir, { recursive: true, force: true }); } catch (e) {
+          console.log('Session clear karanna ba: ' + e.message);
+        }
       }
-      setTimeout(connect, 5000);
+      scheduleReconnect(5000);
     }
   });
 
@@ -297,6 +342,9 @@ async function connect() {
   });
 
   sock.ev.on('group-participants.update', (update) => handleParticipants(sock, update));
+  } finally {
+    connectInProgress = false;
+  }
 }
 
 connect().catch(e => {

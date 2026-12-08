@@ -6,7 +6,7 @@
 const express = require('express');
 const path = require('path');
 
-function createPairingServer(getSocket, sessions) {
+function createPairingServer(getSocket, sessions, ensureConnected) {
   const app = express();
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
@@ -26,9 +26,27 @@ function createPairingServer(getSocket, sessions) {
       if (!sock) {
         return res.status(503).json({ error: 'Bot eka thama start wenne — tikak innna, passe try karanna.' });
       }
-      const code = await sock.requestPairingCode(number);
-      sessions.add(number);
-      res.json({ code });
+      // If the WhatsApp socket closed (e.g. after a failed link
+      // attempt), reconnect and retry instead of failing at once.
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const s = getSocket();
+          if (!s) throw new Error('Bot eka thama start wenne — tikak innna, passe try karanna.');
+          const code = await s.requestPairingCode(number);
+          sessions.add(number);
+          return res.json({ code });
+        } catch (e) {
+          lastErr = e;
+          if (/connection closed/i.test(e.message || '') && ensureConnected) {
+            await ensureConnected();
+            await new Promise((r) => setTimeout(r, 3000));
+            continue;
+          }
+          break;
+        }
+      }
+      res.status(500).json({ error: 'Pairing code ganna ba: ' + (lastErr && lastErr.message) });
     } catch (e) {
       res.status(500).json({ error: 'Pairing code ganna ba: ' + e.message });
     }
