@@ -41,6 +41,34 @@ let connectionState = 'connecting'; // 'connecting' | 'open' | 'close'
 let reconnectTimer = null;
 let connectInProgress = false;
 
+// ---------- diagnostics ----------
+// Connection history + a log file, so a closed socket can be checked
+// from the host shell (the panel's live console stream does not work).
+const statusInfo = {
+  startedAt: Date.now(),
+  reconnects: 0,
+  lastClose: null, // { code, at }
+  lastOpenAt: null,
+  lastQrAt: null
+};
+function logLine(msg) {
+  const line = new Date().toISOString() + ' ' + msg + '\n';
+  try { fs.appendFileSync('./bot.log', line); } catch {}
+  console.log(msg);
+}
+function getStatus() {
+  return {
+    bot: 'Malith-MD',
+    uptimeSec: Math.floor((Date.now() - statusInfo.startedAt) / 1000),
+    connectionState,
+    hasSocket: !!sock,
+    reconnects: statusInfo.reconnects,
+    lastClose: statusInfo.lastClose,
+    lastOpenAt: statusInfo.lastOpenAt,
+    lastQrAt: statusInfo.lastQrAt
+  };
+}
+
 function scheduleReconnect(ms) {
   if (reconnectTimer) return;
   reconnectTimer = setTimeout(() => {
@@ -66,7 +94,7 @@ async function ensureConnected() {
 }
 
 // ---------- pairing website ----------
-const app = createPairingServer(() => sock, sessions, ensureConnected, () => lastQR);
+const app = createPairingServer(() => sock, sessions, ensureConnected, () => lastQR, getStatus);
 app.listen(config.port, () => {
   console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
 });
@@ -278,6 +306,7 @@ async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(config.sessionDir);
   const { version } = await fetchLatestBaileysVersion();
   console.log('🔌 Malith-MD v' + config.version + ' starting... (Baileys ' + version.join('.') + ')');
+  logLine('🔌 Malith-MD starting (Baileys ' + version.join('.') + ')');
 
   sock = makeWASocket({
     version,
@@ -294,12 +323,14 @@ async function connect() {
     if (connection) connectionState = connection;
     if (qr) {
       lastQR = qr;
+      statusInfo.lastQrAt = Date.now();
       console.log('📱 QR code — WhatsApp > Linked Devices > Link a device > scan:');
       qrcode.generate(qr, { small: true });
       console.log('...or use the pairing site: http://localhost:' + config.port + ' (number eka dala 8-digit code eka ganna)');
     }
     if (connection === 'open') {
-      console.log('✅ Malith-MD connected as ' + (sock.user && sock.user.id));
+      statusInfo.lastOpenAt = Date.now();
+      logLine('✅ Malith-MD connected as ' + (sock.user && sock.user.id));
       console.log('🌐 Pairing site: http://localhost:' + config.port);
       scheduleReminders();
     }
@@ -307,7 +338,9 @@ async function connect() {
       const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output
         ? lastDisconnect.error.output.statusCode
         : 0;
-      console.log('❌ Connection closed (code ' + code + '). Reconnecting in 5s...');
+      statusInfo.lastClose = { code, at: Date.now() };
+      statusInfo.reconnects++;
+      logLine('❌ Connection closed (code ' + code + '). Reconnecting in 5s... (reconnect #' + statusInfo.reconnects + ')');
       if (code === DisconnectReason.loggedOut) {
         // Logged out = session is dead. Clear it so the next connect
         // starts fresh and can be paired again, instead of staying

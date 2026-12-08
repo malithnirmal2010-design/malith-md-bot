@@ -6,13 +6,19 @@
 const express = require('express');
 const path = require('path');
 
-function createPairingServer(getSocket, sessions, ensureConnected, getQR) {
+function createPairingServer(getSocket, sessions, ensureConnected, getQR, getStatus) {
   const app = express();
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', bot: 'Malith-MD', version: '2.0.0' });
+  });
+
+  // GET /status -> bot + WhatsApp connection diagnostics (no secrets).
+  app.get('/status', (req, res) => {
+    if (!getStatus) return res.status(503).json({ error: 'Status not available' });
+    res.json(getStatus());
   });
 
   // GET /qr-string -> { qr: "..." } — latest QR string for the site's
