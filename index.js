@@ -239,9 +239,9 @@ async function handleMessage(sock, msg, flags) {
     const jid = msg.key.remoteJid;
     if (!jid) return;
     const sender = msg.key.participant || jid;
-    // Ignore messages sent from the linked phone itself, EXCEPT the owner's own
-    // commands — otherwise the owner can never test or use their own bot.
-    if (msg.key.fromMe && !isOwner(sender, config.ownerNumber)) return;
+    // fromMe = sent from the linked account itself, so it is always the owner.
+    // (In groups WhatsApp identifies senders by a hidden LID, not the phone
+    // number, so checking the number here wrongly dropped the owner's messages.)
     const senderName = msg.pushName || sender.split('@')[0];
     const s = settings.load();
     const prefix = s.prefix || config.prefix;
@@ -255,7 +255,11 @@ async function handleMessage(sock, msg, flags) {
     if (!text) return;
 
     const isGrp = isGroup(jid);
-    const owner = isOwner(sender, config.ownerNumber);
+    // Owner = the linked account itself (fromMe), the owner number, or the
+    // owner's hidden group ID (LID) matching the bot's own LID.
+    const ownerLid = sock.user && sock.user.lid;
+    const owner = msg.key.fromMe || isOwner(sender, config.ownerNumber)
+      || (!!ownerLid && jidNormalizedUser(sender) === jidNormalizedUser(ownerLid));
     logLine('📩 msg in ' + jid + ' from=' + sender + ' fromMe=' + !!msg.key.fromMe + ' owner=' + owner + ' text=' + (text || '').slice(0, 80));
 
     // Private mode: only the owner can use the bot.
