@@ -13,6 +13,6 @@ module.exports = {
   mode: 'public',
   // Where Baileys keeps the login session (NEVER share this folder)
   sessionDir: './session',
-  // Menu image shown with @menu (put your own image at assets/menu.jpg)
-  menuImage: './assets/menu.jpg'
+  // Menu image shown with @menu (upload menu.jpg to the repo root)
+  menuImage: './menu.jpg'
 };
