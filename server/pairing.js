@@ -27,7 +27,7 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
   app.get('/qr-string', (req, res) => {
     const qr = getQR && getQR();
     if (!qr) {
-      return res.status(503).json({ error: 'QR code eka thama ready na — tikak innna, passe refresh karanna.' });
+      return res.status(503).json({ error: 'QR code is not ready yet — please wait a moment, then refresh.' });
     }
     res.json({ qr });
   });
@@ -37,11 +37,11 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
     try {
       const number = String(req.body.number || '').replace(/[^0-9]/g, '');
       if (number.length < 9 || number.length > 15) {
-        return res.status(400).json({ error: 'Number eka hariyata denna (country code ekka, + nathuwa). Example: 947XXXXXXXX' });
+        return res.status(400).json({ error: 'Please enter the number correctly (with country code, without +). Example: 947XXXXXXXX' });
       }
       const sock = getSocket();
       if (!sock) {
-        return res.status(503).json({ error: 'Bot eka thama start wenne — tikak innna, passe try karanna.' });
+        return res.status(503).json({ error: 'The bot is still starting — please wait a moment, then try again.' });
       }
       // Issue the code on a fresh socket (see index.js): an old
       // unpaired socket is close to its ~3 min timeout, and any code
@@ -49,7 +49,7 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
       if (ensureFreshSocket) {
         const fresh = await ensureFreshSocket();
         if (!fresh) {
-          return res.status(503).json({ error: 'Bot eka WhatsApp ekata connect wenne — tikak innna, passe try karanna.' });
+          return res.status(503).json({ error: 'The bot is connecting to WhatsApp — please wait a moment, then try again.' });
         }
       }
       // If the WhatsApp socket closed (e.g. after a failed link
@@ -58,7 +58,7 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const s = getSocket();
-          if (!s) throw new Error('Bot eka thama start wenne — tikak innna, passe try karanna.');
+          if (!s) throw new Error('The bot is still starting — please wait a moment, then try again.');
           const code = await s.requestPairingCode(number);
           sessions.add(number);
           return res.json({ code });
@@ -72,9 +72,9 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
           break;
         }
       }
-      res.status(500).json({ error: 'Pairing code ganna ba: ' + (lastErr && lastErr.message) });
+      res.status(500).json({ error: 'Could not get a pairing code: ' + (lastErr && lastErr.message) });
     } catch (e) {
-      res.status(500).json({ error: 'Pairing code ganna ba: ' + e.message });
+      res.status(500).json({ error: 'Could not get a pairing code: ' + e.message });
     }
   });
 
