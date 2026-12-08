@@ -3,8 +3,11 @@
 // 8-digit pairing code to type in WhatsApp > Linked Devices >
 // "Link with phone number instead".
 // This site NEVER asks for or stores passwords, SESSION_ID or creds.json.
-const express = require('express');
-const path = require('path');
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function createPairingServer(getSocket, sessions, ensureConnected, getQR, getStatus, ensureFreshSocket) {
   const app = express();
@@ -81,4 +84,4 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
   return app;
 }
 
-module.exports = { createPairingServer };
+export { createPairingServer };

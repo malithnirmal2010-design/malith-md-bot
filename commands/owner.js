@@ -1,13 +1,13 @@
 // OWNER commands (10) — owner only. Prefix @
-const { runtime, memory } = require('../lib/utils');
-const settings = require('../lib/settings');
+import { runtime, memory } from '../lib/utils.js';
+import settings from '../lib/settings.js';
 
 function needOwner(ctx) {
   if (!ctx.isOwner) { ctx.reply('⛔ Owner only command.'); return true; }
   return false;
 }
 
-module.exports = {
+export default {
   // @privacy — toggle whether the bot answers in groups
   async privacy(ctx) {
     if (needOwner(ctx)) return;

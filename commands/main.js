@@ -1,12 +1,14 @@
 // MAIN commands (23) — prefix @
 // ctx: { sock, msg, jid, sender, senderName, args, text, isGroup, isOwner, reply, quoted }
-const fs = require('fs');
-const path = require('path');
-const config = require('../config');
-const settings = require('../lib/settings');
-const { runtime, memory, platform } = require('../lib/utils');
-const menu = require('../lib/menu');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import config from '../config.js';
+import settings from '../lib/settings.js';
+import { runtime, memory, platform } from '../lib/utils.js';
+import menu from '../lib/menu.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SETTINGS_FILE = path.join(__dirname, '..', 'settings.json');
 
 function needOwner(ctx) {
@@ -14,7 +16,7 @@ function needOwner(ctx) {
   return false;
 }
 
-module.exports = {
+export default {
   // @ping — speed test
   async ping(ctx) {
     const t = Date.now();

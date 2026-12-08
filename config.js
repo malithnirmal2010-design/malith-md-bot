@@ -1,12 +1,12 @@
 // Malith-MD — bot settings (edit these, never put passwords/tokens here)
-module.exports = {
+export default {
   botName: 'Malith-MD',
   ownerName: 'Malith Nirmal',
   // Owner number in international format WITHOUT + (example: 947XXXXXXXX).
   // Leave empty until you set it — owner-only commands stay locked until then.
   ownerNumber: '94727845798',
   version: '2.0.0',
-  prefix: '@',
+  prefix: '.',
   // Pairing website port (hosts give you PORT or SERVER_PORT automatically)
   port: process.env.SERVER_PORT || process.env.PORT || 3000,
   // Bot mode: 'public' (everyone can use) or 'private' (owner only)

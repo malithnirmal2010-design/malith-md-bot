@@ -1,6 +1,6 @@
 // GROUP commands (29) — prefix @
 // Most need the bot to be a group admin. Warns are kept in settings.json.
-const settings = require('../lib/settings');
+import settings from '../lib/settings.js';
 
 function needGroup(ctx) {
   if (!ctx.isGroup) { ctx.reply('❌ Me command eka group ekaka witharai wada karanne.'); return true; }
@@ -26,7 +26,7 @@ function getWarns(jid) {
   return g.warns;
 }
 
-module.exports = {
+export default {
   async kick(ctx) {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);

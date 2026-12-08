@@ -1,7 +1,7 @@
 // DOWNLOAD commands (12) — prefix @
 // These use public, key-free APIs. When a source has no public API the bot
 // says so honestly and gives the search link instead of faking a file.
-const axios = require('axios');
+import axios from 'axios';
 
 const UA = { 'User-Agent': 'Malith-MD/2.0.0' };
 const FALLBACK = '❌ Download nathi — link eka check karala balanna.';
@@ -22,7 +22,7 @@ function siteSearch(site, query, label) {
   );
 }
 
-module.exports = {
+export default {
   async cinesub(ctx) {
     await ctx.reply(siteSearch('https://cinesubz.co/?s=', ctx.args.join(' '), '@cinesub <name> — CineSubz search'));
   },

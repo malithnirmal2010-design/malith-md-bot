@@ -1,28 +1,28 @@
 // Malith-MD — main entry.
 // Connects to WhatsApp with Baileys (multi-device), serves the pairing
 // website, routes @commands, welcome/goodbye, antilink/antispam.
-const {
-  default: makeWASocket,
+import makeWASocket, {
   useMultiFileAuthState,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   DisconnectReason,
   downloadContentFromMessage,
   getContentType,
-  jidNormalizedUser
-} = require('@whiskeysockets/baileys');
-const pino = require('pino');
-const qrcode = require('qrcode-terminal');
+  jidNormalizedUser,
+  Browsers
+} from '@whiskeysockets/baileys';
+import pino from 'pino';
+import qrcode from 'qrcode-terminal';
 
-const config = require('./config');
-const settings = require('./lib/settings');
-const { jidToNumber, isOwner, isGroup } = require('./lib/utils');
-const { createPairingServer } = require('./server/pairing');
+import config from './config.js';
+import settings from './lib/settings.js';
+import { jidToNumber, isOwner, isGroup } from './lib/utils.js';
+import { createPairingServer } from './server/pairing.js';
 
-const mainCmds = require('./commands/main');
-const downloadCmds = require('./commands/download');
-const groupCmds = require('./commands/group');
-const toolsCmds = require('./commands/tools');
-const ownerCmds = require('./commands/owner');
+import mainCmds from './commands/main.js';
+import downloadCmds from './commands/download.js';
+import groupCmds from './commands/group.js';
+import toolsCmds from './commands/tools.js';
+import ownerCmds from './commands/owner.js';
 
 const ALL_COMMANDS = { ...mainCmds, ...downloadCmds, ...groupCmds, ...toolsCmds, ...ownerCmds };
 
@@ -36,7 +36,7 @@ let lastQR = null; // latest QR string from WhatsApp (for the site's QR option)
 // always reconnect, clear a logged-out session, and let the pairing
 // site trigger a reconnect + retry instead of failing with
 // "Connection Closed".
-const fs = require('fs');
+import fs from 'node:fs';
 let connectionState = 'connecting'; // 'connecting' | 'open' | 'close'
 let reconnectTimer = null;
 let connectInProgress = false;
@@ -353,7 +353,7 @@ async function connect() {
   const gen = ++socketGen;
   try {
   const { state, saveCreds } = await useMultiFileAuthState(config.sessionDir);
-  const { version } = await fetchLatestBaileysVersion();
+  const { version } = await fetchLatestWaWebVersion();
   console.log('🔌 Malith-MD v' + config.version + ' starting... (Baileys ' + version.join('.') + ')');
   logLine('🔌 Malith-MD starting (Baileys ' + version.join('.') + ')');
 
@@ -361,8 +361,7 @@ async function connect() {
     version,
     logger: pino({ level: 'silent' }),
     auth: state,
-    printQRInTerminal: false,
-    browser: ['Malith-MD', 'Chrome', '1.0.0']
+    browser: Browsers.ubuntu('Chrome')
   });
 
   sock.ev.on('creds.update', saveCreds);

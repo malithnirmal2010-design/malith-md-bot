@@ -1,12 +1,12 @@
 // TOOLS commands (20) — prefix @
 // Uses public, key-free APIs. Anything needing ffmpeg falls back with a clear message.
-const axios = require('axios');
-const { execFile } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const settings = require('../lib/settings');
-const { parseDuration } = require('../lib/utils');
+import axios from 'axios';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import settings from '../lib/settings.js';
+import { parseDuration } from '../lib/utils.js';
 
 const UA = { 'User-Agent': 'Malith-MD/2.0.0' };
 
@@ -30,7 +30,7 @@ async function downloadMedia(ctx) {
   return ctx.downloadQuoted();
 }
 
-module.exports = {
+export default {
   _polls: polls,
 
   // @sticker — quoted image/video -> sticker (needs ffmpeg for webp)
