@@ -7,8 +7,8 @@ module.exports = {
   ownerNumber: '94727845798',
   version: '2.0.0',
   prefix: '@',
-  // Pairing website port (Render/Koyeb give you PORT automatically)
-  port: process.env.PORT || 3000,
+  // Pairing website port (hosts give you PORT or SERVER_PORT automatically)
+  port: process.env.SERVER_PORT || process.env.PORT || 3000,
   // Bot mode: 'public' (everyone can use) or 'private' (owner only)
   mode: 'public',
   // Where Baileys keeps the login session (NEVER share this folder)
