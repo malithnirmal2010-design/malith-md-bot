@@ -42,6 +42,7 @@ let reconnectTimer = null;
 let connectInProgress = false;
 let socketGen = 0; // bumped on every connect; stale sockets must not reconnect
 let socketStartedAt = Date.now();
+let connectMsgSent = false; // "Successfully Connected" message goes to the owner once per start
 
 // ---------- diagnostics ----------
 // Connection history + a log file, so a closed socket can be checked
@@ -384,6 +385,19 @@ async function connect() {
       logLine('✅ Malith-MD connected as ' + (sock.user && sock.user.id));
       console.log('🌐 Pairing site: http://localhost:' + config.port);
       scheduleReminders();
+      // Tell the owner the bot is online — once per start, like other bots do.
+      if (!connectMsgSent && config.ownerNumber) {
+        connectMsgSent = true;
+        const msg =
+          '🤖 *Malith-MD Successfully Connected!* 🫶✨\n\n' +
+          '📌 *Prefix:* [ . ]\n' +
+          '⚙️ *Settings:* .settings\n\n' +
+          '➤ Use *.menu* to view commands\n' +
+          '➤ Use *.cinesub <name>* for Movies\n' +
+          '➤ Use *.cinetv <name>* for TV Shows\n\n' +
+          '> ⚡ *Powered By:* Malith Nirmal';
+        try { await sock.sendMessage(config.ownerNumber + '@s.whatsapp.net', { text: msg }); } catch {}
+      }
     }
     if (connection === 'close') {
       const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output
