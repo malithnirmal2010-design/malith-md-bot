@@ -1,0 +1,305 @@
+// Malith-MD — main entry.
+// Connects to WhatsApp with Baileys (multi-device), serves the pairing
+// website, routes @commands, welcome/goodbye, antilink/antispam.
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  fetchLatestBaileysVersion,
+  DisconnectReason,
+  downloadContentFromMessage,
+  getContentType,
+  jidNormalizedUser
+} = require('@whiskeysockets/baileys');
+const pino = require('pino');
+const qrcode = require('qrcode-terminal');
+
+const config = require('./config');
+const settings = require('./lib/settings');
+const { jidToNumber, isOwner, isGroup } = require('./lib/utils');
+const { createPairingServer } = require('./server/pairing');
+
+const mainCmds = require('./commands/main');
+const downloadCmds = require('./commands/download');
+const groupCmds = require('./commands/group');
+const toolsCmds = require('./commands/tools');
+const ownerCmds = require('./commands/owner');
+
+const ALL_COMMANDS = { ...mainCmds, ...downloadCmds, ...groupCmds, ...toolsCmds, ...ownerCmds };
+
+let sock = null;
+const sessions = new Set(); // numbers paired through the website
+
+// ---------- pairing website ----------
+const app = createPairingServer(() => sock, sessions);
+app.listen(config.port, () => {
+  console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
+});
+
+// ---------- reminders ----------
+function scheduleReminders() {
+  const list = settings.load().reminders || [];
+  for (const r of list) {
+    if (r.daily) continue; // handled by the minute checker below
+    const delay = r.at - Date.now();
+    if (delay <= 0) continue;
+    setTimeout(() => {
+      if (sock) sock.sendMessage(r.jid, { text: '⏰ *Reminder*\n' + r.text }).catch(() => {});
+      const cur = settings.load();
+      cur.reminders = (cur.reminders || []).filter(x => x.id !== r.id);
+      settings.save();
+    }, delay);
+  }
+}
+// Daily reminders: check every minute.
+setInterval(() => {
+  if (!sock) return;
+  const now = new Date();
+  const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  for (const r of (settings.load().reminders || [])) {
+    if (r.daily === hhmm) {
+      sock.sendMessage(r.jid, { text: '⏰ *Daily Reminder*\n' + r.text }).catch(() => {});
+    }
+  }
+}, 60000);
+
+// ---------- message helpers ----------
+function getText(msg) {
+  const m = msg.message;
+  if (!m) return '';
+  return m.conversation
+    || (m.extendedTextMessage && m.extendedTextMessage.text)
+    || (m.imageMessage && m.imageMessage.caption)
+    || (m.videoMessage && m.videoMessage.caption)
+    || '';
+}
+
+function getQuoted(msg) {
+  const ctxInfo = msg.message
+    && msg.message.extendedTextMessage
+    && msg.message.extendedTextMessage.contextInfo;
+  if (!ctxInfo || !ctxInfo.quotedMessage) return null;
+  const qm = ctxInfo.quotedMessage;
+  const type = getContentType(qm);
+  return {
+    message: qm,
+    type: type.replace('Message', ''),
+    jid: ctxInfo.participant || null,
+    rawType: type
+  };
+}
+
+async function downloadQuoted(msg) {
+  const q = getQuoted(msg);
+  if (!q) throw new Error('No quoted message');
+  const kindMap = { image: 'image', video: 'video', audio: 'audio', document: 'document', sticker: 'sticker' };
+  const kind = kindMap[q.type];
+  if (!kind) throw new Error('This type cannot be downloaded');
+  const stream = await downloadContentFromMessage(q.message[q.rawType], kind);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+function makeCtx(sock, msg, jid, sender, senderName, args, body, flags) {
+  const quoted = getQuoted(msg);
+  const ctxInfo = msg.message
+    && msg.message.extendedTextMessage
+    && msg.message.extendedTextMessage.contextInfo;
+  return {
+    sock, msg, jid, sender, senderName, args,
+    text: body,
+    quoted,
+    quotedJid: quoted ? quoted.jid : null,
+    mentioned: (ctxInfo && ctxInfo.mentionedJid) || [],
+    sessions,
+    isGroup: !!flags.isGroup,
+    isOwner: !!flags.isOwner,
+    isBotAdmin: !!flags.isBotAdmin,
+    senderIsAdmin: !!flags.senderIsAdmin,
+    reply: async (text) => sock.sendMessage(jid, { text }, { quoted: msg }),
+    downloadQuoted: () => downloadQuoted(msg)
+  };
+}
+
+// ---------- main message router ----------
+async function handleMessage(sock, msg, flags) {
+  try {
+    const jid = msg.key.remoteJid;
+    if (!jid || msg.key.fromMe) return;
+    const sender = msg.key.participant || jid;
+    const senderName = msg.pushName || sender.split('@')[0];
+    const s = settings.load();
+    const prefix = s.prefix || config.prefix;
+
+    // List / button replies from @menu: rowId looks like "@ping" or "@cat group".
+    const listResp = msg.message && msg.message.listResponseMessage;
+    const btnResp = msg.message && msg.message.buttonsResponseMessage;
+    let text = getText(msg);
+    if (listResp && listResp.singleSelectReply) text = listResp.singleSelectReply.selectedRowId || '';
+    else if (btnResp && btnResp.selectedButtonId) text = btnResp.selectedButtonId;
+    if (!text) return;
+
+    const isGrp = isGroup(jid);
+    const owner = isOwner(sender, config.ownerNumber);
+
+    // Private mode: only the owner can use the bot.
+    if (s.mode === 'private' && !owner) return;
+
+    // ----- group guards: antilink / antispam -----
+    if (isGrp) {
+      const g = settings.groupSettings(jid);
+      const lower = text.toLowerCase();
+      const hasLink = /https?:\/\/|chat\.whatsapp\.com|wa\.me\//.test(lower);
+      if (g.antilink !== 'off' && hasLink) {
+        const isWaOnly = g.antilink === 'wa';
+        const isWaLink = /chat\.whatsapp\.com|wa\.me\//.test(lower);
+        if (!isWaOnly || isWaLink) {
+          try { await sock.sendMessage(jid, { delete: msg.key }); } catch {}
+          if (g.antilinkAction === 'warn') {
+            const ctx = makeCtx(sock, msg, jid, sender, senderName, ['@' + sender.split('@')[0]], '', {
+              isGroup: true, isOwner: owner,
+              isBotAdmin: flags.isBotAdmin, senderIsAdmin: flags.senderIsAdmin
+            });
+            ctx.mentioned = [sender];
+            await groupCmds.warn(ctx);
+          } else {
+            await sock.sendMessage(jid, { text: '🚫 Link delete kala — antilink on.' });
+          }
+          return;
+        }
+      }
+      if (g.antispam && text.length > 1500) {
+        try { await sock.sendMessage(jid, { delete: msg.key }); } catch {}
+        return;
+      }
+    }
+
+    // ----- command routing -----
+    if (!text.startsWith(prefix)) return;
+    const body = text.slice(prefix.length).trim();
+    if (!body) return;
+    const parts = body.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const args = parts.slice(1);
+    const handler = ALL_COMMANDS[cmd];
+    if (!handler) return;
+
+    const ctx = makeCtx(sock, msg, jid, sender, senderName, args, body, {
+      isGroup: isGrp, isOwner: owner,
+      isBotAdmin: flags.isBotAdmin, senderIsAdmin: flags.senderIsAdmin
+    });
+    await handler(ctx);
+  } catch (e) {
+    console.error('Message handler error:', e.message);
+  }
+}
+
+// ---------- group join / leave ----------
+async function handleParticipants(sock, update) {
+  try {
+    const { id, participants, action } = update;
+    const g = settings.groupSettings(id);
+    for (const p of participants) {
+      const name = p.split('@')[0];
+      if (action === 'add' && g.welcome) {
+        const text = g.welcomeText || ('👋 Welcome @' + name + ' — Malith-MD group ekata!');
+        await sock.sendMessage(id, { text, mentions: [p] });
+      }
+      if (action === 'remove' && g.goodbye) {
+        const text = g.goodbyeText || ('👋 @' + name + ' group eken giya.');
+        await sock.sendMessage(id, { text, mentions: [p] });
+      }
+    }
+  } catch (e) {
+    console.error('Participants handler error:', e.message);
+  }
+}
+
+// ---------- poll votes ----------
+function handlePollUpdate(msg) {
+  try {
+    const upd = msg.message && msg.message.pollUpdateMessage;
+    if (!upd) return;
+    const jid = msg.key.remoteJid;
+    const poll = toolsCmds._polls[jid];
+    if (!poll) return;
+    const voter = msg.key.participant || msg.key.remoteJid;
+    const opts = (upd.vote && upd.vote.selectedOptions) || [];
+    poll.votes[voter] = opts.map(o => {
+      if (typeof o === 'number') return o;
+      const idx = poll.options.indexOf(o);
+      return idx >= 0 ? idx : 0;
+    });
+  } catch {}
+}
+
+// ---------- connect ----------
+async function connect() {
+  const { state, saveCreds } = await useMultiFileAuthState(config.sessionDir);
+  const { version } = await fetchLatestBaileysVersion();
+  console.log('🔌 Malith-MD v' + config.version + ' starting... (Baileys ' + version.join('.') + ')');
+
+  sock = makeWASocket({
+    version,
+    logger: pino({ level: 'silent' }),
+    auth: state,
+    printQRInTerminal: false,
+    browser: ['Malith-MD', 'Chrome', '1.0.0']
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+    if (qr) {
+      console.log('📱 QR code — WhatsApp > Linked Devices > Link a device > scan:');
+      qrcode.generate(qr, { small: true });
+      console.log('...or use the pairing site: http://localhost:' + config.port + ' (number eka dala 8-digit code eka ganna)');
+    }
+    if (connection === 'open') {
+      console.log('✅ Malith-MD connected as ' + (sock.user && sock.user.id));
+      console.log('🌐 Pairing site: http://localhost:' + config.port);
+      scheduleReminders();
+    }
+    if (connection === 'close') {
+      const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output
+        ? lastDisconnect.error.output.statusCode
+        : 0;
+      console.log('❌ Connection closed (code ' + code + '). Reconnecting in 5s...');
+      if (code === DisconnectReason.loggedOut) {
+        console.log('⚠️ Logged out — ./session folder eka delete karala ayeth pair karanna.');
+        return;
+      }
+      setTimeout(connect, 5000);
+    }
+  });
+
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const msg of messages) {
+      if (msg.message && msg.message.pollUpdateMessage) { handlePollUpdate(msg); continue; }
+      // Group admin flags (bot admin? sender admin?) for group commands.
+      const flags = { isBotAdmin: false, senderIsAdmin: false };
+      const jid = msg.key && msg.key.remoteJid;
+      if (jid && isGroup(jid)) {
+        try {
+          const meta = await sock.groupMetadata(jid);
+          const me = jidNormalizedUser(sock.user.id);
+          const sender = msg.key.participant || jid;
+          const meEntry = meta.participants.find(p => jidNormalizedUser(p.id) === me);
+          const senderEntry = meta.participants.find(p => jidNormalizedUser(p.id) === jidNormalizedUser(sender));
+          flags.isBotAdmin = !!(meEntry && meEntry.admin);
+          flags.senderIsAdmin = !!(senderEntry && senderEntry.admin);
+        } catch {}
+      }
+      await handleMessage(sock, msg, flags);
+    }
+  });
+
+  sock.ev.on('group-participants.update', (update) => handleParticipants(sock, update));
+}
+
+connect().catch(e => {
+  console.error('Failed to start Malith-MD:', e);
+  process.exit(1);
+});
