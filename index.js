@@ -85,35 +85,30 @@ process.on('unhandledRejection', (e) => {
 process.on('SIGTERM', () => { try { logLine('SIGTERM received — host is stopping the process.'); } catch {} });
 process.on('SIGINT', () => { try { logLine('SIGINT received — stopping.'); } catch {} });
 
-// Give /pair a fresh socket to issue the code on. An unpaired socket
-// times out after ~3 min (code 408) and any pairing code it issued
-// dies with it — so a code requested on an old socket is often dead
-// before it is typed. Refresh the socket when it is older than 45s.
+// Pick a socket to issue the pairing code on. An unpaired socket
+// times out after ~3 min (code 408) and any code it issued dies with
+// it — so a code requested on a socket close to its timeout is often
+// dead before it is typed. But NEVER close a live socket to refresh
+// it: the 20:49 log showed the server kills a socket created right
+// after an explicit close with 401 within ~1.4s. So: use a live
+// socket younger than 2 min as-is; if it is older (or closed), wait
+// for the natural reconnect cycle to bring a fresh socket instead.
 async function ensureFreshSocket() {
+  const FRESH_MS = 120000;
   const ageMs = Date.now() - socketStartedAt;
-  if (connectionState !== 'close' && sock && ageMs < 45000) return true;
-  socketGen++; // the old socket's close handler must not reconnect
-  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-  const old = sock;
-  sock = null;
-  if (old) {
-    // Close the old socket AND wait for WhatsApp to register the
-    // close (max 8s) before connecting anew. Connecting immediately
-    // with the same credentials looks like a duplicate connection
-    // and the server kills the new socket with 401.
-    const closed = new Promise((resolve) => {
-      try {
-        if (old.ev && old.ev.once) old.ev.once('connection.update', (u) => { if (u.connection === 'close') resolve(); });
-      } catch {}
-      setTimeout(resolve, 8000);
-    });
-    try {
-      if (old.end) old.end();
-      else if (old.ws) old.ws.close();
-    } catch {}
-    await closed;
+  if (connectionState !== 'close' && sock && ageMs < FRESH_MS) return true;
+  if (connectionState === 'close' || !sock) {
+    await connect().catch((e) => console.error('Reconnect failed:', e.message));
+  } else {
+    // Old but live: wait for the natural 408 timeout + reconnect.
+    const startedAt = socketStartedAt;
+    for (let i = 0; i < 85; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (socketStartedAt !== startedAt && connectionState !== 'close' && sock) return true;
+      if (connectionState === 'close' || !sock) break;
+    }
+    await connect().catch((e) => console.error('Reconnect failed:', e.message));
   }
-  await connect().catch((e) => console.error('Reconnect failed:', e.message));
   for (let i = 0; i < 20; i++) {
     if (connectionState !== 'close' && sock) return true;
     await new Promise((r) => setTimeout(r, 500));
@@ -399,9 +394,14 @@ async function connect() {
       if (code === DisconnectReason.loggedOut) {
         // Logged out = session is dead. Clear it so the next connect
         // starts fresh and can be paired again, instead of staying
-        // stuck on "Connection Closed" forever.
+        // stuck on "Connection Closed" forever. Recreate the folder
+        // in the same step: Baileys' saveCreds writes into it, and
+        // deleting the folder crashed the process with ENOENT.
         console.log('⚠️ Logged out — session eka clear karala ayeth pair karanna puluwan widiyata hadanawa.');
-        try { fs.rmSync(config.sessionDir, { recursive: true, force: true }); } catch (e) {
+        try {
+          fs.rmSync(config.sessionDir, { recursive: true, force: true });
+          fs.mkdirSync(config.sessionDir, { recursive: true });
+        } catch (e) {
           console.log('Session clear karanna ba: ' + e.message);
         }
       }

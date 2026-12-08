@@ -79,7 +79,7 @@ async function getCode() {
   err.style.display = 'none';
   codeBox.style.display = 'none';
   btn.disabled = true;
-  btn.textContent = 'Getting code...';
+  btn.textContent = 'Getting code... (tikak inna, connection eka fresh wenna puluwan)';
   try {
     const r = await fetch('/pair', {
       method: 'POST',
