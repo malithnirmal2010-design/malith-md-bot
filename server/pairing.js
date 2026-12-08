@@ -6,7 +6,7 @@
 const express = require('express');
 const path = require('path');
 
-function createPairingServer(getSocket, sessions, ensureConnected, getQR, getStatus) {
+function createPairingServer(getSocket, sessions, ensureConnected, getQR, getStatus, ensureFreshSocket) {
   const app = express();
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
@@ -42,6 +42,15 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
       const sock = getSocket();
       if (!sock) {
         return res.status(503).json({ error: 'Bot eka thama start wenne — tikak innna, passe try karanna.' });
+      }
+      // Issue the code on a fresh socket (see index.js): an old
+      // unpaired socket is close to its ~3 min timeout, and any code
+      // it issued dies when it times out.
+      if (ensureFreshSocket) {
+        const fresh = await ensureFreshSocket();
+        if (!fresh) {
+          return res.status(503).json({ error: 'Bot eka WhatsApp ekata connect wenne — tikak innna, passe try karanna.' });
+        }
       }
       // If the WhatsApp socket closed (e.g. after a failed link
       // attempt), reconnect and retry instead of failing at once.

@@ -40,6 +40,8 @@ const fs = require('fs');
 let connectionState = 'connecting'; // 'connecting' | 'open' | 'close'
 let reconnectTimer = null;
 let connectInProgress = false;
+let socketGen = 0; // bumped on every connect; stale sockets must not reconnect
+let socketStartedAt = Date.now();
 
 // ---------- diagnostics ----------
 // Connection history + a log file, so a closed socket can be checked
@@ -61,12 +63,38 @@ function getStatus() {
     bot: 'Malith-MD',
     uptimeSec: Math.floor((Date.now() - statusInfo.startedAt) / 1000),
     connectionState,
+    socketAgeSec: Math.floor((Date.now() - socketStartedAt) / 1000),
     hasSocket: !!sock,
     reconnects: statusInfo.reconnects,
     lastClose: statusInfo.lastClose,
     lastOpenAt: statusInfo.lastOpenAt,
     lastQrAt: statusInfo.lastQrAt
   };
+}
+
+// Give /pair a fresh socket to issue the code on. An unpaired socket
+// times out after ~3 min (code 408) and any pairing code it issued
+// dies with it — so a code requested on an old socket is often dead
+// before it is typed. Refresh the socket when it is older than 45s.
+async function ensureFreshSocket() {
+  const ageMs = Date.now() - socketStartedAt;
+  if (connectionState !== 'close' && sock && ageMs < 45000) return true;
+  socketGen++; // the old socket's close handler must not reconnect
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  try {
+    const old = sock;
+    sock = null;
+    if (old) {
+      if (old.end) old.end();
+      else if (old.ws) old.ws.close();
+    }
+  } catch {}
+  await connect().catch((e) => console.error('Reconnect failed:', e.message));
+  for (let i = 0; i < 20; i++) {
+    if (connectionState !== 'close' && sock) return true;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return connectionState !== 'close' && !!sock;
 }
 
 function scheduleReconnect(ms) {
@@ -94,7 +122,7 @@ async function ensureConnected() {
 }
 
 // ---------- pairing website ----------
-const app = createPairingServer(() => sock, sessions, ensureConnected, () => lastQR, getStatus);
+const app = createPairingServer(() => sock, sessions, ensureConnected, () => lastQR, getStatus, ensureFreshSocket);
 app.listen(config.port, () => {
   console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
 });
@@ -302,6 +330,8 @@ async function connect() {
   if (connectInProgress) return;
   connectInProgress = true;
   connectionState = 'connecting';
+  socketStartedAt = Date.now();
+  const gen = ++socketGen;
   try {
   const { state, saveCreds } = await useMultiFileAuthState(config.sessionDir);
   const { version } = await fetchLatestBaileysVersion();
@@ -341,6 +371,7 @@ async function connect() {
       statusInfo.lastClose = { code, at: Date.now() };
       statusInfo.reconnects++;
       logLine('❌ Connection closed (code ' + code + '). Reconnecting in 5s... (reconnect #' + statusInfo.reconnects + ')');
+      if (gen !== socketGen) return; // stale socket (replaced) — do not reconnect
       if (code === DisconnectReason.loggedOut) {
         // Logged out = session is dead. Clear it so the next connect
         // starts fresh and can be paired again, instead of staying
