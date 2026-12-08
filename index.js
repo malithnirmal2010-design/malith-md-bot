@@ -72,6 +72,19 @@ function getStatus() {
   };
 }
 
+// Record crashes / host stops in bot.log — the process has stopped
+// silently before, and without this there is no trace of why.
+process.on('uncaughtException', (e) => {
+  try { fs.appendFileSync('./bot.log', new Date().toISOString() + ' UNCAUGHT ' + (e && e.stack ? e.stack : e) + '\n'); } catch {}
+  console.error('Uncaught exception:', e);
+});
+process.on('unhandledRejection', (e) => {
+  try { fs.appendFileSync('./bot.log', new Date().toISOString() + ' UNHANDLED REJECTION ' + (e && e.stack ? e.stack : e) + '\n'); } catch {}
+  console.error('Unhandled rejection:', e);
+});
+process.on('SIGTERM', () => { try { logLine('SIGTERM received — host is stopping the process.'); } catch {} });
+process.on('SIGINT', () => { try { logLine('SIGINT received — stopping.'); } catch {} });
+
 // Give /pair a fresh socket to issue the code on. An unpaired socket
 // times out after ~3 min (code 408) and any pairing code it issued
 // dies with it — so a code requested on an old socket is often dead
@@ -81,14 +94,25 @@ async function ensureFreshSocket() {
   if (connectionState !== 'close' && sock && ageMs < 45000) return true;
   socketGen++; // the old socket's close handler must not reconnect
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-  try {
-    const old = sock;
-    sock = null;
-    if (old) {
+  const old = sock;
+  sock = null;
+  if (old) {
+    // Close the old socket AND wait for WhatsApp to register the
+    // close (max 8s) before connecting anew. Connecting immediately
+    // with the same credentials looks like a duplicate connection
+    // and the server kills the new socket with 401.
+    const closed = new Promise((resolve) => {
+      try {
+        if (old.ev && old.ev.once) old.ev.once('connection.update', (u) => { if (u.connection === 'close') resolve(); });
+      } catch {}
+      setTimeout(resolve, 8000);
+    });
+    try {
       if (old.end) old.end();
       else if (old.ws) old.ws.close();
-    }
-  } catch {}
+    } catch {}
+    await closed;
+  }
   await connect().catch((e) => console.error('Reconnect failed:', e.message));
   for (let i = 0; i < 20; i++) {
     if (connectionState !== 'close' && sock) return true;
