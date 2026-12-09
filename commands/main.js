@@ -17,12 +17,20 @@ function needOwner(ctx) {
 }
 
 export default {
-  // @ping — speed test
+  // @ping — speed test (real send round-trip to WhatsApp)
   async ping(ctx) {
     const t = Date.now();
     const m = await ctx.reply('🏓 Pinging...');
     const ms = Date.now() - t;
-    await ctx.sock.sendMessage(ctx.jid, { text: '🏓 Pong! ' + ms + ' ms', edit: m.key });
+    await ctx.sock.sendMessage(ctx.jid, { text:
+      '🏓 *PING*\n' +
+      '┏━ ⌬ STATUS ━━━━\n' +
+      '┃  Speed  ›  ' + ms + ' ms\n' +
+      '┃  Uptime  ›  ' + runtime() + '\n' +
+      '┗━━━━━━━━━━━━━\n' +
+      '🌐 https://8v2e4u2dmi.apps.bot-hosting.cloud\n' +
+      '© Malith-MD',
+      edit: m.key });
   },
 
   // @alive — is the bot online?
