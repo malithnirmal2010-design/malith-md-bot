@@ -15,7 +15,8 @@ import qrcode from 'qrcode-terminal';
 
 import config from './config.js';
 import settings from './lib/settings.js';
-import { categoryForNumber, categoryText } from './lib/menu.js';
+import { categoryForNumber, categoryText, menuPendingAt } from './lib/menu.js';
+import { peekPending, handleDownloadChoice } from './lib/youtube.js';
 import { jidToNumber, isOwner, isGroup } from './lib/utils.js';
 import { createPairingServer } from './server/pairing.js';
 
@@ -77,14 +78,19 @@ function getStatus() {
 
 // Record crashes / host stops in bot.log — the process has stopped
 // silently before, and without this there is no trace of why.
-process.on('uncaughtException', (e) => {
-  try { fs.appendFileSync('./bot.log', new Date().toISOString() + ' UNCAUGHT ' + (e && e.stack ? e.stack : e) + '\n'); } catch {}
-  console.error('Uncaught exception:', e);
-});
-process.on('unhandledRejection', (e) => {
-  try { fs.appendFileSync('./bot.log', new Date().toISOString() + ' UNHANDLED REJECTION ' + (e && e.stack ? e.stack : e) + '\n'); } catch {}
-  console.error('Unhandled rejection:', e);
-});
+// Guarded against re-entry: if logging itself throws (e.g. EPIPE on a
+// closed console pipe), the handler must NOT recurse — that loop once
+// grew bot.log to 9.3 GB in minutes.
+let crashLogging = false;
+function logCrash(kind, e) {
+  if (crashLogging) return;
+  crashLogging = true;
+  try { fs.appendFileSync('./bot.log', new Date().toISOString() + ' ' + kind + ' ' + (e && e.stack ? e.stack : e) + '\n'); } catch {}
+  try { console.error(kind + ':', e); } catch {}
+  crashLogging = false;
+}
+process.on('uncaughtException', (e) => logCrash('UNCAUGHT', e));
+process.on('unhandledRejection', (e) => logCrash('UNHANDLED REJECTION', e));
 process.on('SIGTERM', () => { try { logLine('SIGTERM received — host is stopping the process.'); } catch {} });
 process.on('SIGINT', () => { try { logLine('SIGINT received — stopping.'); } catch {} });
 
@@ -262,7 +268,9 @@ async function handleMessage(sock, msg, flags) {
     const ownerLid = sock.user && sock.user.lid;
     const owner = msg.key.fromMe || isOwner(sender, config.ownerNumber)
       || (!!ownerLid && jidNormalizedUser(sender) === jidNormalizedUser(ownerLid));
-    logLine('📩 msg in ' + jid + ' from=' + sender + ' fromMe=' + !!msg.key.fromMe + ' owner=' + owner + ' text=' + (text || '').slice(0, 80));
+    // (Incoming-message logging was removed 2026-12-09: it wrote every
+    // message's text to bot.log. Connection open/close lines are still
+    // logged — they are rare and small.)
 
     // Private mode: only the owner can use the bot.
     if (s.mode === 'private' && !owner) return;
@@ -296,10 +304,28 @@ async function handleMessage(sock, msg, flags) {
       }
     }
 
-    // Numbered menu reply: "1".."5" within 10 min of .menu shows that category.
-    const numKey = categoryForNumber(jid, text);
-    if (numKey) {
-      const catText = categoryText(numKey);
+    // Numbered replies: "1".."5" within 10 min of .menu shows that category;
+    // "1"/"2" within 15 min of .song/.video downloads that choice.
+    // If both are pending, the most recently created one wins "1"/"2"
+    // ("3".."5" can only be a menu reply, so it falls through to the menu).
+    const dlPending = peekPending(jid);
+    const menuKey = categoryForNumber(jid, text);
+    const menuAt = menuPendingAt(jid);
+    const isDlNum = /^\s*[12]\s*$/.test(text);
+    if (dlPending && menuKey && menuAt !== null) {
+      if (dlPending.createdAt >= menuAt) {
+        if (isDlNum) { await handleDownloadChoice(sock, jid, msg, dlPending, text.trim()); return; }
+      } else {
+        const catText = categoryText(menuKey);
+        if (catText) { await sock.sendMessage(jid, { text: catText }, { quoted: msg }); }
+        return;
+      }
+    } else if (dlPending && isDlNum) {
+      await handleDownloadChoice(sock, jid, msg, dlPending, text.trim());
+      return;
+    }
+    if (menuKey) {
+      const catText = categoryText(menuKey);
       if (catText) { await sock.sendMessage(jid, { text: catText }, { quoted: msg }); }
       return;
     }

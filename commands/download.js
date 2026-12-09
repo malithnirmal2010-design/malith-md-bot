@@ -1,7 +1,8 @@
-// DOWNLOAD commands (12) — prefix @
+// DOWNLOAD commands (12) — prefix .
 // These use public, key-free APIs. When a source has no public API the bot
 // says so honestly and gives the search link instead of faking a file.
 import axios from 'axios';
+import { searchYouTube, downloadPanel, setPending, MAX_DURATION_SEC } from '../lib/youtube.js';
 
 const UA = { 'User-Agent': 'Malith-MD/2.0.0' };
 const FALLBACK = '❌ Download nathi — link eka check karala balanna.';
@@ -20,6 +21,30 @@ function siteSearch(site, query, label) {
     'Search: ' + site + q + '\n' +
     'Site eken download link eka ganna — bot eken direct file eka denna ba.'
   );
+}
+
+// .song / .video — YouTube search, then a DILA-style panel. The user
+// replies bare "1"/"2" in the same chat within 15 min to download
+// (routing lives in index.js via the lib/youtube.js pending choices).
+async function ytCommand(ctx, kind) {
+  const q = ctx.args.join(' ');
+  if (!q) { await ctx.reply('Usage: ' + (kind === 'song' ? '.song' : '.video') + ' <name|link>'); return; }
+  const label = kind === 'song' ? 'Song eka' : 'Video eka';
+  try {
+    const video = await searchYouTube(q);
+    if (!video) { await ctx.reply('❌ ' + label + ' hoyaganna ba — name eka check karala ayeth try karanna.'); return; }
+    if (video.seconds > MAX_DURATION_SEC) {
+      await ctx.reply(
+        '❌ *' + video.title + '*\n' +
+        '⏱️ Duration: ' + video.duration + ' — 15 min walata wadi videos download karanna ba.\n' +
+        '🔗 ' + video.url);
+      return;
+    }
+    setPending(ctx.jid, { kind, videoId: video.videoId, title: video.title, url: video.url });
+    await ctx.reply(downloadPanel(video, kind));
+  } catch {
+    await ctx.reply('❌ YouTube search eka wada kare na — passe ayeth try karanna.');
+  }
 }
 
 export default {
@@ -45,43 +70,14 @@ export default {
     await ctx.reply(siteSearch('https://cineverse.to/?s=', ctx.args.join(' '), '@cineverse <name> — CineVerse search'));
   },
 
-  // @song — iTunes public search (no key) for song info + preview link.
+  // .song — YouTube song search + download panel (reply 1 = audio, 2 = audio document)
   async song(ctx) {
-    const q = ctx.args.join(' ');
-    if (!q) { await ctx.reply('Usage: @song <name|link>'); return; }
-    try {
-      const data = await getJson('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&media=music&limit=1');
-      const t = (data.results || [])[0];
-      if (!t) { await ctx.reply(FALLBACK); return; }
-      await ctx.reply(
-        '🎵 *' + t.trackName + '*\n' +
-        '👤 ' + t.artistName + '\n' +
-        '💿 ' + (t.collectionName || '-') + '\n' +
-        '🔗 Preview: ' + (t.previewUrl || '-') + '\n' +
-        '🛒 ' + (t.trackViewUrl || '')
-      );
-    } catch {
-      await ctx.reply(FALLBACK);
-    }
+    await ytCommand(ctx, 'song');
   },
 
-  // @video — iTunes public search for music videos.
+  // .video — YouTube video search + download panel (reply 1 = video, 2 = video document)
   async video(ctx) {
-    const q = ctx.args.join(' ');
-    if (!q) { await ctx.reply('Usage: @video <name|link>'); return; }
-    try {
-      const data = await getJson('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&media=musicVideo&limit=1');
-      const t = (data.results || [])[0];
-      if (!t) { await ctx.reply(FALLBACK); return; }
-      await ctx.reply(
-        '🎬 *' + t.trackName + '*\n' +
-        '👤 ' + t.artistName + '\n' +
-        '🔗 Preview: ' + (t.previewUrl || '-') + '\n' +
-        '🛒 ' + (t.trackViewUrl || '')
-      );
-    } catch {
-      await ctx.reply(FALLBACK);
-    }
+    await ytCommand(ctx, 'video');
   },
 
   // @tt — TikTok video via the public tikwm API (no key).
