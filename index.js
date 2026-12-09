@@ -15,6 +15,7 @@ import qrcode from 'qrcode-terminal';
 
 import config from './config.js';
 import settings from './lib/settings.js';
+import { categoryForNumber, categoryText } from './lib/menu.js';
 import { jidToNumber, isOwner, isGroup } from './lib/utils.js';
 import { createPairingServer } from './server/pairing.js';
 
@@ -293,6 +294,14 @@ async function handleMessage(sock, msg, flags) {
         try { await sock.sendMessage(jid, { delete: msg.key }); } catch {}
         return;
       }
+    }
+
+    // Numbered menu reply: "1".."5" within 10 min of .menu shows that category.
+    const numKey = categoryForNumber(jid, text);
+    if (numKey) {
+      const catText = categoryText(numKey);
+      if (catText) { await sock.sendMessage(jid, { text: catText }, { quoted: msg }); }
+      return;
     }
 
     // ----- command routing -----
