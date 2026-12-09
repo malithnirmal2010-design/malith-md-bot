@@ -66,6 +66,7 @@ function getStatus() {
     connectionState,
     socketAgeSec: Math.floor((Date.now() - socketStartedAt) / 1000),
     hasSocket: !!sock,
+    mongo: settings.mongoStatus(),
     reconnects: statusInfo.reconnects,
     lastClose: statusInfo.lastClose,
     lastOpenAt: statusInfo.lastOpenAt,
@@ -458,7 +459,10 @@ async function connect() {
   }
 }
 
-connect().catch(e => {
-  console.error('Failed to start Malith-MD:', e);
-  process.exit(1);
+// Sync settings with MongoDB first (if MONGODB_URI is set), then connect.
+settings.init().catch(() => {}).finally(() => {
+  connect().catch(e => {
+    console.error('Failed to start Malith-MD:', e);
+    process.exit(1);
+  });
 });

@@ -9,6 +9,8 @@ export default {
   prefix: '.',
   // Pairing website port (hosts give you PORT or SERVER_PORT automatically)
   port: process.env.SERVER_PORT || process.env.PORT || 3000,
+  // MongoDB (optional): set the MONGODB_URI environment variable on the
+  // host to save settings online. Never put the connection string here.
   // Bot mode: 'public' (everyone can use) or 'private' (owner only)
   mode: 'public',
   // Where Baileys keeps the login session (NEVER share this folder)

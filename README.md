@@ -142,4 +142,12 @@ malith-md-bot/
 └── session/            — login session (gitignore කරලා තියෙන්නේ — share කරන්න එපා!)
 ```
 
+## 8. MongoDB (optional)
+
+Bot එක වැඩ කරන්නේ `settings.json` එකෙන් — MongoDB නැතුවත් වැඩ කරනවා. MongoDB connect කළොත් settings online save වෙනවා, redeploy කරත් / host මාරු කරත් settings නැති වෙන්නේ නැහැ.
+
+- Free Atlas cluster එක: `malith-md` (Singapore, M0 free tier)
+- Connection string එක host එකේ `MONGODB_URI` environment variable එකට දාන්න — code එකේ / GitHub එකේ දාන්න එපා.
+- `MONGODB_URI` නැත්නම් bot එක සාමාන්‍ය විදියට `settings.json` එකෙන් වැඩ කරනවා.
+
 **Made fresh for Malith Nirmal — කිසිම කෙනෙකුගේ private code එකක් copy කරලා නැහැ.**
