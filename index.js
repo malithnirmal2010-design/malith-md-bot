@@ -44,7 +44,7 @@ let reconnectTimer = null;
 let connectInProgress = false;
 let socketGen = 0; // bumped on every connect; stale sockets must not reconnect
 let socketStartedAt = Date.now();
-let connectMsgSent = false; // "Successfully Connected" message goes to the owner once per start
+let connectMsgSent = false; // "Successfully Connected" goes to the owner only on a fresh pairing, never on restarts/reconnects
 
 // ---------- diagnostics ----------
 // Connection history + a log file, so a closed socket can be checked
@@ -398,6 +398,10 @@ async function connect() {
   const gen = ++socketGen;
   try {
   const { state, saveCreds } = await useMultiFileAuthState(config.sessionDir);
+  // Was this session already paired when the process started? If yes,
+  // a later "open" is just a restart/reconnect — no connected message.
+  // If no, this run is a fresh pairing, so "open" means newly linked.
+  const wasRegistered = !!state.creds.registered;
   const { version } = await fetchLatestWaWebVersion();
   console.log('🔌 Malith-MD v' + config.version + ' starting... (Baileys ' + version.join('.') + ')');
   logLine('🔌 Malith-MD starting (Baileys ' + version.join('.') + ')');
@@ -426,8 +430,10 @@ async function connect() {
       logLine('✅ Malith-MD connected as ' + (sock.user && sock.user.id));
       console.log('🌐 Pairing site: http://localhost:' + config.port);
       scheduleReminders();
-      // Tell the owner the bot is online — once per start, like other bots do.
-      if (!connectMsgSent && config.ownerNumber) {
+      // Tell the owner the bot is online — only when freshly linked/paired
+      // in this run (wasRegistered was false at start). Restarts and
+      // reconnects with an existing session stay silent.
+      if (!connectMsgSent && !wasRegistered && config.ownerNumber) {
         connectMsgSent = true;
         const msg =
           '🤖 *Malith-MD Successfully Connected!* 🫶✨\n\n' +
