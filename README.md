@@ -151,4 +151,12 @@ Bot එක වැඩ කරන්නේ `settings.json` එකෙන් — Mong
 - Connection string එක host එකේ `MONGODB_URI` environment variable එකට දාන්න — code එකේ / GitHub එකේ දාන්න එපා.
 - `MONGODB_URI` නැත්නම් bot එක සාමාන්‍ය විදියට `settings.json` එකෙන් වැඩ කරනවා.
 
+## 9. Pairing password (අනිවාර්යයි)
+
+Pairing site එකෙන් code එකක් / QR එකක් ගන්න කලින් pairing password එකක් දෙන්න ඕනේ.
+
+- Password එක host එකේ `PAIR_PASSWORD` environment variable එකට Secret එකක් විදියට දාන්න — code එකේ / GitHub එකේ / chat එකේ දාන්න එපා.
+- `PAIR_PASSWORD` set කරලා නැත්නම් pairing සම්පූර්ණයෙන්ම වැඩ කරන්නේ නැහැ (code / QR දෙකම refuse වෙනවා) — එහෙම වුණොත් host එකේ env var එක check කරන්න.
+- වැරදි password එකක් දුන්නොත් "Wrong password. Please try again." කියලා පෙන්නනවා — ඒකෙන් number එක block වෙන්නේ නැහැ.
+
 **Made fresh for Malith Nirmal — කිසිම කෙනෙකුගේ private code එකක් copy කරලා නැහැ.**

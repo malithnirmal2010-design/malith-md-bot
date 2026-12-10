@@ -213,6 +213,7 @@
     <p class="sub">Enter your number, get the code, and type it in WhatsApp.</p>
 
     <input id="number" type="tel" placeholder="947XXXXXXXX (with country code)" autocomplete="off">
+    <input id="password" type="password" placeholder="Enter password" autocomplete="off" style="margin-top: 10px;">
     <button id="btn" onclick="getCode()">Get Pairing Code</button>
 
     <div id="code">
@@ -229,7 +230,7 @@
       <button id="qrbtn" onclick="loadQR()">QR Refresh</button>
     </div>
 
-    <p class="warn">⚠️ This site never asks for a password, SESSION_ID or creds.json — never share those with anyone.</p>
+    <p class="warn">⚠️ The site only asks for the pairing password above. Never share your WhatsApp password, SESSION_ID or creds.json with anyone.</p>
   </div>
 
   <section id="features">
@@ -241,7 +242,7 @@
       <div class="feat"><div class="ico">🛡️</div><b>Group Tools</b><p>Tagall, antilink, antispam, welcome, admin controls.</p></div>
       <div class="feat"><div class="ico">👁️</div><b>Anti-Edit &amp; Anti-Delete</b><p>Deleted and edited messages recovered, plus view-once media.</p></div>
       <div class="feat"><div class="ico">⚙️</div><b>Custom Settings</b><p>Prefix, mode, reminders, group settings — your way.</p></div>
-      <div class="feat"><div class="ico">🔒</div><b>Secure Sessions</b><p>The site never asks for a password or session file.</p></div>
+      <div class="feat"><div class="ico">🔒</div><b>Secure Sessions</b><p>Pairing is password-protected — only people with the password can generate a code.</p></div>
     </div>
   </section>
 
@@ -249,7 +250,7 @@
     <h2>Get started in 3 steps</h2>
     <p class="sec-sub">Pairing is easy</p>
     <div class="steps">
-      <div class="step"><b>Enter your number</b><p>Enter your WhatsApp number with the country code (without +). Example: 947XXXXXXXX</p></div>
+      <div class="step"><b>Enter your number and password</b><p>Enter your WhatsApp number with the country code (without +) and the pairing password. Example: 947XXXXXXXX</p></div>
       <div class="step"><b>Get the code</b><p>Tap "Get Pairing Code". The code appears on the screen.</p></div>
       <div class="step"><b>Type it in WhatsApp</b><p>Settings → Linked Devices → Link with phone number instead — type the code within 1 minute.</p></div>
     </div>
@@ -276,7 +277,7 @@
     </details>
     <details>
       <summary>Is my number safe?</summary>
-      <p>The site never takes your password or session file. Pairing needs only the code. Think about the ban risk before pairing your main number with the bot.</p>
+      <p>The site only asks for the pairing password to generate a code — never your WhatsApp password or session file. Pairing needs only the code. Think about the ban risk before pairing your main number with the bot.</p>
     </details>
   </section>
 
@@ -308,11 +309,19 @@ function toggleTheme() {
     btn.textContent = '☀️ Light';
   }
 }
+/* QR pairing is password-gated like the code: the password is sent
+   with every QR request. Until a password is typed, no QR is fetched. */
+var qrTimer = null;
 async function loadQR() {
   const box = document.getElementById('qrbox');
   const msg = document.getElementById('qrmsg');
+  const pw = document.getElementById('password').value;
+  if (!pw) {
+    msg.textContent = 'Enter the pairing password above, then tap QR Refresh.';
+    return;
+  }
   try {
-    const r = await fetch('/qr-string');
+    const r = await fetch('/qr-string?password=' + encodeURIComponent(pw));
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'Error');
     box.innerHTML = '';
@@ -322,6 +331,10 @@ async function loadQR() {
     msg.textContent = e.message;
   }
 }
+document.getElementById('password').addEventListener('input', function () {
+  clearTimeout(qrTimer);
+  qrTimer = setTimeout(loadQR, 400);
+});
 loadQR();
 setInterval(loadQR, 20000);
 </script>
@@ -331,6 +344,7 @@ async function getCode() {
   const err = document.getElementById('error');
   const codeBox = document.getElementById('code');
   const number = document.getElementById('number').value.trim();
+  const password = document.getElementById('password').value;
   err.style.display = 'none';
   codeBox.style.display = 'none';
   btn.disabled = true;
@@ -339,7 +353,7 @@ async function getCode() {
     const r = await fetch('/pair', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ number })
+      body: JSON.stringify({ number, password })
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'Error');
