@@ -9,14 +9,22 @@ import { runtime, memory, platform, pairSiteUrl } from '../lib/utils.js';
 // (2026-12-11). The line is the fancy math-script "I love you" +
 // emojis + percentage. The handler sends it with 01%, then edits the
 // same message counting up to 100% (two-digit formatting throughout,
-// 250 ms between edits, so the whole count takes ~25 s). The final
-// frame stays at 100% — no extra lines, no art, no name. If an edit
-// fails, the loop stops and the last good version stays. Anyone can
-// use it; it replies only in the chat where it was typed.
+// 250 ms between edits, so the whole count takes ~25 s). Once the
+// count reaches 100%, ONE MORE EDIT replaces the message with the
+// whole list — all 100 lines, 01% to 100%. If an edit fails, the loop
+// stops, the last good version stays, and NO list is shown. If the
+// final list edit fails, the 100% version stays. Anyone can use it;
+// it replies only in the chat where it was typed.
 const LOVEYOU_LINE = '𝐼 𝓁𝑜𝓋𝑒 𝓎𝑜𝓊 🥺💐❤️‍🩹🖇️';
 
 function loveyouFrame(n) {
   return LOVEYOU_LINE + String(n).padStart(2, '0') + '%';
+}
+
+function loveyouList() {
+  const lines = [];
+  for (let n = 1; n <= 100; n++) lines.push(loveyouFrame(n));
+  return lines.join('\n');
 }
 
 export default {
@@ -93,7 +101,8 @@ export default {
   },
 
   // #loveyou — loading animation: send "…01%", then edit the same
-  // message counting up 02% … 100%. Final frame stays at 100%.
+  // message counting up 02% … 100%. Once 100% is reached, one more
+  // edit replaces the message with the whole 100-line list.
   async loveyou(ctx) {
     let sent;
     try {
@@ -101,13 +110,21 @@ export default {
     } catch {
       return;
     }
+    let completed = true;
     for (let n = 2; n <= 100; n++) {
       await new Promise(r => setTimeout(r, 250));
       try {
         await ctx.sock.sendMessage(ctx.jid, { text: loveyouFrame(n), edit: sent.key });
       } catch {
+        completed = false;
         break;
       }
+    }
+    if (!completed) return;
+    try {
+      await ctx.sock.sendMessage(ctx.jid, { text: loveyouList(), edit: sent.key });
+    } catch {
+      // final list edit failed — the 100% version stays, no retry spam
     }
   }
 };
