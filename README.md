@@ -4,7 +4,7 @@
 **Owner:** Malith Nirmal
 **Version:** 2.0.0
 
-Baileys (WhatsApp Web multi-device) පාවිච්චි කරලා හදපු public WhatsApp bot එකක්. අනිත් අයට site එකෙන් pair කරගන්න පුළුවන්. Commands 38ක් තියෙනවා — Main 6, Group 31, Tools 1. Download commands අයින් කරලා තියෙන්නේ — free host එකේ ඒවා වැඩ කරන්නේ නැති නිසා. ඒ වෙනුවට antiedit, antidelete, view-once (vv) තියෙනවා.
+Baileys (WhatsApp Web multi-device) පාවිච්චි කරලා හදපු public WhatsApp bot එකක්. අනිත් අයට site එකෙන් pair කරගන්න පුළුවන්. Commands 40ක් තියෙනවා — Main 7, Group 31, Tools 2. Download commands අයින් කරලා තියෙන්නේ — free host එකේ ඒවා වැඩ කරන්නේ නැති නිසා. ඒ වෙනුවට antiedit, antidelete, view-once (vv) තියෙනවා.
 
 ---
 
@@ -93,9 +93,9 @@ Prefix එක `#`.
 
 | Menu | Commands |
 |---|---|
-| **Main** | `#menu` `#ping` `#alive` `#getdp` |
+| **Main** | `#menu` `#ping` `#alive` `#getdp` `#settings` `#jid` `#loveyou` |
 | **Group** | `#kick` `#add` `#promote` `#demote` `#mute` `#unmute` `#lock` `#unlock` `#setname` `#setdesc` `#link` `#revoke` `#tagall` `#hidetag` `#admins` `#groupinfo` `#requests` `#approve all` `#reject all` `#antilink` `#antilinkact` `#antispam` `#warn` `#resetwarn` `#warns` `#welcome` `#goodbye` `#gsettings` `#leave` `#antiedit` `#antidelete` |
-| **Tools** | `#vv` |
+| **Tools** | `#vv` `#tostatus` |
 
 Menu එකේ පෙනුම: image එකක් + COMMANDS PANEL එක (Runtime, Owner, Version, Memory, Platform) + "Reply with a number" + Select Category / Ping / Alive buttons. Menu එකෙන් පස්සේ 1, 2, 3 කියලා reply කරලා category එක බලන්න පුළුවන්.
 
