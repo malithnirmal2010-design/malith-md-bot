@@ -29,7 +29,6 @@ import pairingGuard from '../lib/pairingGuard.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const FULL_MESSAGE = 'All bot slots are full — 3 bots are already running. Try again later.';
 const WRONG_PASSWORD_MESSAGE = 'Wrong password. Please try again.';
 const PAIRING_UNAVAILABLE_MESSAGE = 'Pairing is unavailable right now. Please try again later.';
 
@@ -55,6 +54,9 @@ function pairPasswordError(supplied) {
 }
 
 function createPairingServer(manager) {
+  // Slots-full message, built from the manager's cap so it always
+  // names the real limit (5 bots), never a hardcoded number.
+  const fullMessage = () => 'All bot slots are full — ' + manager.maxBots + ' bots are already running. Try again later.';
   const app = express();
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
@@ -126,7 +128,7 @@ function createPairingServer(manager) {
       // before the guard, so a refused number never consumes one of
       // its 2 pairing attempts.
       if (manager.isFull() && !manager.getBot(number)) {
-        return res.status(503).json({ error: FULL_MESSAGE });
+        return res.status(503).json({ error: fullMessage() });
       }
       // (c) Abuse guard: at most 2 codes per number in a rolling 60
       // minutes; the 3rd request blocks the number for 24 hours.
@@ -145,7 +147,7 @@ function createPairingServer(manager) {
       } catch (e) {
         const msg = String((e && e.message) || '');
         if (msg === 'slots-full' || msg.startsWith('slots-full')) {
-          return res.status(503).json({ error: FULL_MESSAGE });
+          return res.status(503).json({ error: fullMessage() });
         }
         if (msg === 'blocked' || msg.startsWith('blocked')) {
           return res.status(429).json({ error: pairingGuard.BLOCKED_MESSAGE });

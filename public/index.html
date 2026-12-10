@@ -397,7 +397,7 @@ async function loadBots() {
       list.appendChild(row);
     });
     var free = data.freeSlots;
-    var max = data.maxBots || 3;
+    var max = data.maxBots || 5;
     slots.textContent = free + ' of ' + max + ' slots free';
     slotsFull = (free === 0);
     var numInput = document.getElementById('number');
@@ -408,7 +408,7 @@ async function loadBots() {
       numInput.disabled = true;
       pwInput.disabled = true;
       btn.disabled = true;
-      err.textContent = 'All bot slots are full — 3 bots are already running.';
+      err.textContent = 'All bot slots are full — ' + max + ' bots are already running.';
       err.style.display = 'block';
     } else {
       numInput.disabled = false;

@@ -1,5 +1,5 @@
 // Malith-MD — main entry (MULTI-SESSION).
-// One process runs the main bot + up to 2 guest bots (maxBots in
+// One process runs the main bot + up to 4 guest bots (maxBots in
 // config.js). Every socket and the per-bot connect/reconnect lifecycle
 // live in lib/sessionManager.js — this file owns the message router
 // (parameterized by bot), the pairing-website boot, and crash logging.

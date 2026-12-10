@@ -3,7 +3,7 @@
 // Bot-specific state comes from ctx (ctx.settings / ctx.menuState /
 // ctx.settingsPanel) — this bot's own instances, never a singleton.
 import config from '../config.js';
-import { runtime, memory, platform } from '../lib/utils.js';
+import { runtime, memory, platform, pairSiteUrl } from '../lib/utils.js';
 
 export default {
   // #ping — speed test (real send round-trip to WhatsApp)
@@ -17,7 +17,7 @@ export default {
       '┃  Speed  ›  ' + ms + ' ms\n' +
       '┃  Uptime  ›  ' + runtime() + '\n' +
       '┗━━━━━━━━━━━━━\n' +
-      '🌐 https://8v2e4u2dmi.apps.bot-hosting.cloud\n' +
+      '🌐 ' + pairSiteUrl() + '\n' +
       '© Malith-MD',
       edit: m.key });
   },

@@ -18,7 +18,7 @@ export default {
   // Multi-session: guest bots each get ./sessions/<number>/ and the
   // process runs at most maxBots bots (main + guests).
   sessionsDir: './sessions',
-  maxBots: 3,
+  maxBots: 5,
   // Menu image shown with #menu (upload menu.jpg to the repo root)
   menuImage: './menu.jpg'
 };

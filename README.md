@@ -150,8 +150,17 @@ Bot එක වැඩ කරන්නේ `settings.json` එකෙන් — Mong
 - Free Atlas cluster එක: `malith-md` (Singapore, M0 free tier)
 - Connection string එක host එකේ `MONGODB_URI` environment variable එකට දාන්න — code එකේ / GitHub එකේ දාන්න එපා.
 - `MONGODB_URI` නැත්නම් bot එක සාමාන්‍ය විදියට `settings.json` එකෙන් වැඩ කරනවා.
+- **දෙවැනි deployment එකකට:** ඒ host එකේ `MONGODB_DB` environment variable එකට වෙන database name එකක් දාන්න (උදා: `malith-md-2`). එකම connection string එකෙන් වැඩ කරනවා — settings / pairing attempts සම්පූර්ණයෙන්ම වෙන් වෙනවා.
 
-## 9. Pairing password (අනිවාර්යයි)
+## 9. Multi-session — එක process එකේ bot 5ක්
+
+එක deployment එකකින් main bot එක + guest bot 4ක් — මුළු **bot 5ක්** — run වෙනවා. Guest කෙනෙක් pairing site එකෙන් pair කරගත්තොත් එයාගේම Malith-MD bot එකක් හැදෙනවා, එයාගේ number එකෙන්, එයාගේ settings වලින්.
+
+- `config.js` වල `maxBots: 5` — slot 5ම පිරුණොත් අලුත් number එකකට code එකක් ලැබෙන්නේ නැහැ ("All bot slots are full — 5 bots are already running").
+- Main bot එකේ owner වෙන්නේ එයාගේ session එකේ pair වෙලා තියෙන number එක — `config.js` වල `ownerNumber` එක තියෙන්නේ pair වෙන්න කලින් fallback එකක් විදියට විතරයි. දෙවැනි deployment එකක main bot එක වෙන number එකකින් pair වුණත් owner හරියටම ඒ number එක වෙනවා.
+- **දෙවැනි deployment එකකට (උදා: Infrlo):** `PAIR_SITE_URL` environment variable එකට ඒ site එකේ URL එක දාන්න (උදා: `https://malith-md.infrlo.com`). එතකොට `#menu`, `#ping` සහ anti-delete/edit panel වල link එක ඒ site එකට යනවා — bot-hosting link එකට නෙවෙයි. Default එක bot-hosting URL එක.
+
+## 10. Pairing password (අනිවාර්යයි)
 
 Pairing site එකෙන් code එකක් / QR එකක් ගන්න කලින් pairing password එකක් දෙන්න ඕනේ.
 
