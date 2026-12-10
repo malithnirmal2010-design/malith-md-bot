@@ -6,6 +6,7 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pairingGuard from '../lib/pairingGuard.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -41,6 +42,14 @@ function createPairingServer(getSocket, sessions, ensureConnected, getQR, getSta
       const number = String(req.body.number || '').replace(/[^0-9]/g, '');
       if (number.length < 9 || number.length > 15) {
         return res.status(400).json({ error: 'Please enter the number correctly (with country code, without +). Example: 947XXXXXXXX' });
+      }
+      // Abuse guard: at most 2 codes per number in a rolling 60 minutes;
+      // the 3rd request blocks the number for 24 hours. Checked before
+      // touching the WhatsApp socket, so a blocked number never disturbs
+      // the bot session. The site shows this error in its error display.
+      const guard = await pairingGuard.tryPairingRequest(number);
+      if (!guard.allowed) {
+        return res.status(429).json({ error: pairingGuard.BLOCKED_MESSAGE });
       }
       const sock = getSocket();
       if (!sock) {
