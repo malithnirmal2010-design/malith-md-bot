@@ -56,7 +56,7 @@ export default {
     const target = ctx.quotedJid || ctx.sender;
     try {
       const url = await ctx.sock.profilePictureUrl(target, 'image');
-      await ctx.sock.sendMessage(ctx.jid, { image: { url }, caption: '🖼️ DP of ' + target.split('@')[0] });
+      await ctx.sock.sendMessage(ctx.jid, { image: { url }, caption: '🖼️ DP of ' + target.split('@')[0] + '\n© Malith-MD' });
     } catch {
       await ctx.reply('❌ No profile picture found for this user.');
     }
