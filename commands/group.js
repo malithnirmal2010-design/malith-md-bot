@@ -305,7 +305,9 @@ export default {
       await ctx.reply('Usage: #antiedit <on|off>');
       return;
     }
-    settings.setGroup(ctx.jid, 'antiedit', v === 'on');
+    // Records the explicit choice, so the group-default migration never
+    // turns this chat off again. Groups default off, private chats on.
+    settings.setAntiedit(ctx.jid, v === 'on');
     await ctx.reply('✅ Antiedit: ' + v);
   },
 
@@ -316,7 +318,9 @@ export default {
       await ctx.reply('Usage: #antidelete <on|off>');
       return;
     }
-    settings.setGroup(ctx.jid, 'antidelete', v === 'on');
+    // Records the explicit choice, so the group-default migration never
+    // turns this chat off again. Groups default off, private chats on.
+    settings.setAntidelete(ctx.jid, v === 'on');
     await ctx.reply('✅ Antidelete: ' + v);
   },
 
@@ -329,8 +333,8 @@ export default {
       '◆ Goodbye: ' + (g.goodbye ? 'on' : 'off') + '\n' +
       '◆ Antilink: ' + g.antilink + ' (' + g.antilinkAction + ')\n' +
       '◆ Antispam: ' + (g.antispam ? 'on' : 'off') + '\n' +
-      '◆ Antiedit: ' + (g.antiedit !== false ? 'on' : 'off') + '\n' +
-      '◆ Antidelete: ' + (g.antidelete !== false ? 'on' : 'off')
+      '◆ Antiedit: ' + (settings.antieditEnabled(ctx.jid) ? 'on' : 'off') + '\n' +
+      '◆ Antidelete: ' + (settings.antideleteEnabled(ctx.jid) ? 'on' : 'off')
     );
   },
 
