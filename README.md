@@ -68,7 +68,7 @@ Pair වුණාම terminal එකේ `✅ Malith-MD connected` කියල�
 
 ### පියවර 6 — Test කරන්න
 
-WhatsApp එකේ bot number එකට `.menu` කියලා message එකක් යවන්න. Menu එක එනවා නම් bot එක වැඩ!
+WhatsApp එකේ bot number එකට `#menu` කියලා message එකක් යවන්න. Menu එක එනවා නම් bot එක වැඩ!
 
 ---
 
@@ -89,19 +89,19 @@ WhatsApp එකේ bot number එකට `.menu` කියලා message එක�
 
 ## 4. Commands
 
-Prefix එක `.`.
+Prefix එක `#`.
 
 | Menu | Commands |
 |---|---|
-| **Main** | `.menu` `.ping` `.alive` `.getdp` |
-| **Group** | `.kick` `.add` `.promote` `.demote` `.mute` `.unmute` `.lock` `.unlock` `.setname` `.setdesc` `.link` `.revoke` `.tagall` `.hidetag` `.admins` `.groupinfo` `.requests` `.approve all` `.reject all` `.antilink` `.antilinkact` `.antispam` `.warn` `.resetwarn` `.warns` `.welcome` `.goodbye` `.gsettings` `.leave` `.antiedit` `.antidelete` |
-| **Tools** | `.vv` |
+| **Main** | `#menu` `#ping` `#alive` `#getdp` |
+| **Group** | `#kick` `#add` `#promote` `#demote` `#mute` `#unmute` `#lock` `#unlock` `#setname` `#setdesc` `#link` `#revoke` `#tagall` `#hidetag` `#admins` `#groupinfo` `#requests` `#approve all` `#reject all` `#antilink` `#antilinkact` `#antispam` `#warn` `#resetwarn` `#warns` `#welcome` `#goodbye` `#gsettings` `#leave` `#antiedit` `#antidelete` |
+| **Tools** | `#vv` |
 
 Menu එකේ පෙනුම: image එකක් + COMMANDS PANEL එක (Runtime, Owner, Version, Memory, Platform) + "Reply with a number" + Select Category / Ping / Alive buttons. Menu එකෙන් පස්සේ 1, 2, 3 කියලා reply කරලා category එක බලන්න පුළුවන්.
 
-**Antiedit / Antidelete:** group එකක කවුරුහරි message එකක් edit කළොත් / delete කළොත්, bot එක original message එක ආපහු group එකට දානවා. Default on. `.antiedit off` / `.antidelete off` කියලා off කරන්න පුළුවන් (group admin විතරයි).
+**Antiedit / Antidelete:** group එකක කවුරුහරි message එකක් edit කළොත් / delete කළොත්, bot එක original message එක ආපහු group එකට දානවා. Default on. `#antiedit off` / `#antidelete off` කියලා off කරන්න පුළුවන් (group admin විතරයි).
 
-**VV (view-once):** කවුරුහරි view-once photo/video එකක් දැම්මොත් bot එක ඒක සාමාන්‍ය message එකක් විදියට ආපහු දානවා. `.vv` කියලා view-once message එකට reply කරලත් ගන්න පුළුවන්.
+**VV (view-once):** කවුරුහරි view-once photo/video එකක් දැම්මොත් bot එක ඒක සාමාන්‍ය message එකක් විදියට ආපහු දානවා. `#vv` කියලා view-once message එකට reply කරලත් ගන්න පුළුවන්.
 
 ---
 
@@ -109,9 +109,9 @@ Menu එකේ පෙනුම: image එකක් + COMMANDS PANEL එක (Runt
 
 Settings save වෙන්නේ `settings.json` file එකේ — database එකක් අවශ්‍ය නැහැ. Group settings (welcome / antilink / antispam / antiedit / antidelete) හැම group එකකටම වෙන වෙනම save වෙනවා.
 
-- `.gsettings` — group settings බලන්න
-- `.antiedit on|off` — edit කරපු message වල original එක පෙන්නන එක on/off කරන්න
-- `.antidelete on|off` — delete කරපු message ආපහු දාන එක on/off කරන්න
+- `#gsettings` — group settings බලන්න
+- `#antiedit on|off` — edit කරපු message වල original එක පෙන්නන එක on/off කරන්න
+- `#antidelete on|off` — delete කරපු message ආපහු දාන එක on/off කරන්න
 
 ---
 
@@ -122,7 +122,7 @@ Settings save වෙන්නේ `settings.json` file එකේ — database එ
 | QR / pairing code එන්නේ නැහැ | Bot එක restart කරන්න (`npm start`). Phone එකේ internet තියෙනවද බලන්න. |
 | `Logged out` කියලා පෙන්නනවා | `session/` folder එක delete කරලා ආයෙ pair කරන්න. |
 | Bot එක offline යනවා | Free host එක sleep වෙලා — Koyeb / Render dashboard එකෙන් service එක wake කරන්න. |
-| Command එකක් වැඩ කරන්නේ නැහැ | Prefix එක `.` ද කියලා බලන්න. Group command නම් bot එක admin ද කියලා බලන්න. |
+| Command එකක් වැඩ කරන්නේ නැහැ | Prefix එක `#` ද කියලා බලන්න. Group command නම් bot එක admin ද කියලා බලන්න. |
 | View-once media එක ආපහු එන්නේ නැහැ | View-once message එක bot එකට ලැබුණාද බලන්න — bot එක group එකේ ඉන්න ඕන. |
 
 ---
@@ -139,7 +139,7 @@ malith-md-bot/
 ├── commands/           — Main, Group, Tools
 ├── server/             — pairing website (Express)
 ├── public/             — pairing site page (index.html)
-├── assets/menu.jpg     — .menu එකේ පෙන්නන image එක
+├── assets/menu.jpg     — #menu එකේ පෙන්නන image එක
 └── session/            — login session (gitignore කරලා තියෙන්නේ — share කරන්න එපා!)
 ```
 

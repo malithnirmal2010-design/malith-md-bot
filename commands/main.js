@@ -1,4 +1,4 @@
-// MAIN commands (4) — prefix .
+// MAIN commands (4) — prefix #
 // ctx: { sock, msg, jid, sender, senderName, args, text, isGroup, isOwner, reply, quoted }
 import config from '../config.js';
 import settings from '../lib/settings.js';
@@ -6,7 +6,7 @@ import { runtime, memory, platform } from '../lib/utils.js';
 import menu from '../lib/menu.js';
 
 export default {
-  // .ping — speed test (real send round-trip to WhatsApp)
+  // #ping — speed test (real send round-trip to WhatsApp)
   async ping(ctx) {
     const t = Date.now();
     const m = await ctx.reply('🏓 Pinging...');
@@ -22,7 +22,7 @@ export default {
       edit: m.key });
   },
 
-  // .alive — is the bot online?
+  // #alive — is the bot online?
   async alive(ctx) {
     const s = settings.load();
     await ctx.reply(
@@ -35,12 +35,12 @@ export default {
     );
   },
 
-  // .menu — image + COMMANDS PANEL (numbered replies 1/2/3 pick a category)
+  // #menu — image + COMMANDS PANEL (numbered replies 1/2/3 pick a category)
   async menu(ctx) {
     await menu.sendMenu(ctx.sock, ctx.jid, ctx.senderName);
   },
 
-  // .cat <main|group|tools> — show one category
+  // #cat <main|group|tools> — show one category
   async cat(ctx) {
     const key = (ctx.args[0] || '').toLowerCase();
     const text = menu.categoryText(key);
@@ -51,7 +51,7 @@ export default {
     await ctx.reply(text);
   },
 
-  // .getdp — profile picture of the replied user (or yourself)
+  // #getdp — profile picture of the replied user (or yourself)
   async getdp(ctx) {
     const target = ctx.quotedJid || ctx.sender;
     try {

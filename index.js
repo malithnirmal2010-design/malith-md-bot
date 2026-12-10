@@ -1,6 +1,6 @@
 // Malith-MD — main entry.
 // Connects to WhatsApp with Baileys (multi-device), serves the pairing
-// website, routes @commands, welcome/goodbye, antilink/antispam.
+// website, routes #commands, welcome/goodbye, antilink/antispam.
 import makeWASocket, {
   useMultiFileAuthState,
   fetchLatestWaWebVersion,
@@ -225,7 +225,7 @@ async function handleMessage(sock, msg, flags) {
     const s = settings.load();
     const prefix = s.prefix || config.prefix;
 
-    // List / button replies from @menu: rowId looks like "@ping" or "@cat group".
+    // List / button replies from #menu: rowId looks like "#ping" or "#cat group".
     const listResp = msg.message && msg.message.listResponseMessage;
     const btnResp = msg.message && msg.message.buttonsResponseMessage;
     let text = getText(msg);
@@ -275,7 +275,7 @@ async function handleMessage(sock, msg, flags) {
       }
     }
 
-    // Numbered replies: "1".."3" within 10 min of .menu shows that category.
+    // Numbered replies: "1".."3" within 10 min of #menu shows that category.
     const menuKey = categoryForNumber(jid, text);
     if (menuKey) {
       const catText = categoryText(menuKey);
@@ -371,8 +371,8 @@ async function connect() {
         connectMsgSent = true;
         const msg =
           '🤖 *Malith-MD Successfully Connected!* 🫶✨\n\n' +
-          '📌 *Prefix:* [ . ]\n\n' +
-          '➤ Use *.menu* to view commands\n\n' +
+          '📌 *Prefix:* [ # ]\n\n' +
+          '➤ Use *#menu* to view commands\n\n' +
           '> ⚡ *Powered By:* Malith Nirmal';
         try { await sock.sendMessage(config.ownerNumber + '@s.whatsapp.net', { text: msg }); } catch {}
       }

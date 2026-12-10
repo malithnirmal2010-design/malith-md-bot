@@ -1,4 +1,4 @@
-// GROUP commands (29) — prefix @
+// GROUP commands (29) — prefix #
 // Most need the bot to be a group admin. Warns are kept in settings.json.
 import settings from '../lib/settings.js';
 
@@ -30,7 +30,7 @@ export default {
   async kick(ctx) {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);
-    if (!target) { await ctx.reply('Usage: @kick <@user>'); return; }
+    if (!target) { await ctx.reply('Usage: #kick <@user>'); return; }
     await ctx.sock.groupParticipantsUpdate(ctx.jid, [target], 'remove');
     await ctx.reply('✅ ' + target.split('@')[0] + ' group eken remove kala.');
   },
@@ -38,7 +38,7 @@ export default {
   async add(ctx) {
     if (needAdmin(ctx)) return;
     const target = userJid(ctx.args[0]);
-    if (!target) { await ctx.reply('Usage: @add <number with country code>'); return; }
+    if (!target) { await ctx.reply('Usage: #add <number with country code>'); return; }
     try {
       await ctx.sock.groupParticipantsUpdate(ctx.jid, [target], 'add');
       await ctx.reply('✅ ' + ctx.args[0] + ' group ekata add kala.');
@@ -50,7 +50,7 @@ export default {
   async promote(ctx) {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);
-    if (!target) { await ctx.reply('Usage: @promote <@user>'); return; }
+    if (!target) { await ctx.reply('Usage: #promote <@user>'); return; }
     await ctx.sock.groupParticipantsUpdate(ctx.jid, [target], 'promote');
     await ctx.reply('✅ ' + target.split('@')[0] + ' admin kala.');
   },
@@ -58,7 +58,7 @@ export default {
   async demote(ctx) {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);
-    if (!target) { await ctx.reply('Usage: @demote <@user>'); return; }
+    if (!target) { await ctx.reply('Usage: #demote <@user>'); return; }
     await ctx.sock.groupParticipantsUpdate(ctx.jid, [target], 'demote');
     await ctx.reply('✅ ' + target.split('@')[0] + ' admin eken ain kala.');
   },
@@ -90,7 +90,7 @@ export default {
   async setname(ctx) {
     if (needAdmin(ctx)) return;
     const name = ctx.args.join(' ');
-    if (!name) { await ctx.reply('Usage: @setname <text>'); return; }
+    if (!name) { await ctx.reply('Usage: #setname <text>'); return; }
     await ctx.sock.groupUpdateSubject(ctx.jid, name);
     await ctx.reply('✅ Group name: ' + name);
   },
@@ -98,7 +98,7 @@ export default {
   async setdesc(ctx) {
     if (needAdmin(ctx)) return;
     const desc = ctx.args.join(' ');
-    if (!desc) { await ctx.reply('Usage: @setdesc <text>'); return; }
+    if (!desc) { await ctx.reply('Usage: #setdesc <text>'); return; }
     await ctx.sock.groupUpdateDescription(ctx.jid, desc);
     await ctx.reply('✅ Group description wenas kala.');
   },
@@ -171,7 +171,7 @@ export default {
   async approve(ctx) {
     if (needAdmin(ctx)) return;
     const who = (ctx.args[0] || '').toLowerCase();
-    if (who !== 'all') { await ctx.reply('Usage: @approve all'); return; }
+    if (who !== 'all') { await ctx.reply('Usage: #approve all'); return; }
     const req = await ctx.sock.groupRequestParticipantsList(ctx.jid);
     for (const r of req) {
       await ctx.sock.groupRequestParticipantsUpdate(ctx.jid, [r.jid], 'approve');
@@ -182,7 +182,7 @@ export default {
   async reject(ctx) {
     if (needAdmin(ctx)) return;
     const who = (ctx.args[0] || '').toLowerCase();
-    if (who !== 'all') { await ctx.reply('Usage: @reject all'); return; }
+    if (who !== 'all') { await ctx.reply('Usage: #reject all'); return; }
     const req = await ctx.sock.groupRequestParticipantsList(ctx.jid);
     for (const r of req) {
       await ctx.sock.groupRequestParticipantsUpdate(ctx.jid, [r.jid], 'reject');
@@ -194,7 +194,7 @@ export default {
     if (needAdmin(ctx)) return;
     const v = (ctx.args[0] || '').toLowerCase();
     if (!['wa', 'all', 'off'].includes(v)) {
-      await ctx.reply('Usage: @antilink <wa|all|off>');
+      await ctx.reply('Usage: #antilink <wa|all|off>');
       return;
     }
     settings.setGroup(ctx.jid, 'antilink', v);
@@ -205,7 +205,7 @@ export default {
     if (needAdmin(ctx)) return;
     const v = (ctx.args[0] || '').toLowerCase();
     if (!['delete', 'warn'].includes(v)) {
-      await ctx.reply('Usage: @antilinkact <delete|warn>');
+      await ctx.reply('Usage: #antilinkact <delete|warn>');
       return;
     }
     settings.setGroup(ctx.jid, 'antilinkAction', v);
@@ -216,7 +216,7 @@ export default {
     if (needAdmin(ctx)) return;
     const v = (ctx.args[0] || '').toLowerCase();
     if (!['on', 'off'].includes(v)) {
-      await ctx.reply('Usage: @antispam <on|off>');
+      await ctx.reply('Usage: #antispam <on|off>');
       return;
     }
     settings.setGroup(ctx.jid, 'antispam', v === 'on');
@@ -226,7 +226,7 @@ export default {
   async warn(ctx) {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);
-    if (!target) { await ctx.reply('Usage: @warn <@user>'); return; }
+    if (!target) { await ctx.reply('Usage: #warn <@user>'); return; }
     const warns = getWarns(ctx.jid);
     const num = target.split('@')[0];
     warns[num] = (warns[num] || 0) + 1;
@@ -243,7 +243,7 @@ export default {
   async resetwarn(ctx) {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);
-    if (!target) { await ctx.reply('Usage: @resetwarn <@user>'); return; }
+    if (!target) { await ctx.reply('Usage: #resetwarn <@user>'); return; }
     const warns = getWarns(ctx.jid);
     warns[target.split('@')[0]] = 0;
     settings.save();
@@ -266,11 +266,11 @@ export default {
       await ctx.reply('✅ Welcome message: ' + mode);
     } else if (mode === 'set') {
       const text = ctx.args.slice(1).join(' ');
-      if (!text) { await ctx.reply('Usage: @welcome set <text>'); return; }
+      if (!text) { await ctx.reply('Usage: #welcome set <text>'); return; }
       settings.setGroup(ctx.jid, 'welcomeText', text);
       await ctx.reply('✅ Welcome text save kala.');
     } else {
-      await ctx.reply('Usage: @welcome <on|off|set>');
+      await ctx.reply('Usage: #welcome <on|off|set>');
     }
   },
 
@@ -282,11 +282,11 @@ export default {
       await ctx.reply('✅ Goodbye message: ' + mode);
     } else if (mode === 'set') {
       const text = ctx.args.slice(1).join(' ');
-      if (!text) { await ctx.reply('Usage: @goodbye set <text>'); return; }
+      if (!text) { await ctx.reply('Usage: #goodbye set <text>'); return; }
       settings.setGroup(ctx.jid, 'goodbyeText', text);
       await ctx.reply('✅ Goodbye text save kala.');
     } else {
-      await ctx.reply('Usage: @goodbye <on|off|set>');
+      await ctx.reply('Usage: #goodbye <on|off|set>');
     }
   },
 
@@ -294,7 +294,7 @@ export default {
     if (needAdmin(ctx)) return;
     const v = (ctx.args[0] || '').toLowerCase();
     if (!['on', 'off'].includes(v)) {
-      await ctx.reply('Usage: @antiedit <on|off>');
+      await ctx.reply('Usage: #antiedit <on|off>');
       return;
     }
     settings.setGroup(ctx.jid, 'antiedit', v === 'on');
@@ -305,7 +305,7 @@ export default {
     if (needAdmin(ctx)) return;
     const v = (ctx.args[0] || '').toLowerCase();
     if (!['on', 'off'].includes(v)) {
-      await ctx.reply('Usage: @antidelete <on|off>');
+      await ctx.reply('Usage: #antidelete <on|off>');
       return;
     }
     settings.setGroup(ctx.jid, 'antidelete', v === 'on');

@@ -6,7 +6,7 @@ export default {
   // Leave empty until you set it — owner-only commands stay locked until then.
   ownerNumber: '94727845798',
   version: '2.0.0',
-  prefix: '.',
+  prefix: '#',
   // Pairing website port (hosts give you PORT or SERVER_PORT automatically)
   port: process.env.SERVER_PORT || process.env.PORT || 3000,
   // MongoDB (optional): set the MONGODB_URI environment variable on the
@@ -15,6 +15,6 @@ export default {
   mode: 'public',
   // Where Baileys keeps the login session (NEVER share this folder)
   sessionDir: './session',
-  // Menu image shown with @menu (upload menu.jpg to the repo root)
+  // Menu image shown with #menu (upload menu.jpg to the repo root)
   menuImage: './menu.jpg'
 };
