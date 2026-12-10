@@ -76,13 +76,17 @@ function createPairingServer(manager) {
 
   // GET /bots -> { bots, freeSlots, maxBots }.
   // Bots carry masked numbers only (e.g. 947•••7898) — a full number
-  // never leaves the server.
+  // never leaves the server. Only LINKED bots are listed: a bot that
+  // was created by a pairing attempt but never linked (still
+  // 'connecting', never opened) is hidden here. freeSlots still
+  // counts every bot, including hidden ones, so the slot cap is
+  // enforced unchanged — only the displayed list is filtered.
   app.get('/bots', (req, res) => {
-    if (!manager || typeof manager.listBots !== 'function') {
+    if (!manager || typeof manager.listLinkedBots !== 'function') {
       return res.status(503).json({ error: 'Bot list not available' });
     }
     res.json({
-      bots: manager.listBots(),
+      bots: manager.listLinkedBots(),
       freeSlots: manager.freeSlots(),
       maxBots: manager.maxBots,
     });
