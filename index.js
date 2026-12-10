@@ -15,18 +15,16 @@ import qrcode from 'qrcode-terminal';
 
 import config from './config.js';
 import settings from './lib/settings.js';
-import { categoryForNumber, categoryText, menuPendingAt } from './lib/menu.js';
-import { peekPending, handleDownloadChoice } from './lib/youtube.js';
+import { categoryForNumber, categoryText } from './lib/menu.js';
+import antiguard from './lib/antiguard.js';
 import { jidToNumber, isOwner, isGroup } from './lib/utils.js';
 import { createPairingServer } from './server/pairing.js';
 
 import mainCmds from './commands/main.js';
-import downloadCmds from './commands/download.js';
 import groupCmds from './commands/group.js';
 import toolsCmds from './commands/tools.js';
-import ownerCmds from './commands/owner.js';
 
-const ALL_COMMANDS = { ...mainCmds, ...downloadCmds, ...groupCmds, ...toolsCmds, ...ownerCmds };
+const ALL_COMMANDS = { ...mainCmds, ...groupCmds, ...toolsCmds };
 
 let sock = null;
 const sessions = new Set(); // numbers paired through the website
@@ -155,33 +153,6 @@ app.listen(config.port, () => {
   console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
 });
 
-// ---------- reminders ----------
-function scheduleReminders() {
-  const list = settings.load().reminders || [];
-  for (const r of list) {
-    if (r.daily) continue; // handled by the minute checker below
-    const delay = r.at - Date.now();
-    if (delay <= 0) continue;
-    setTimeout(() => {
-      if (sock) sock.sendMessage(r.jid, { text: '⏰ *Reminder*\n' + r.text }).catch(() => {});
-      const cur = settings.load();
-      cur.reminders = (cur.reminders || []).filter(x => x.id !== r.id);
-      settings.save();
-    }, delay);
-  }
-}
-// Daily reminders: check every minute.
-setInterval(() => {
-  if (!sock) return;
-  const now = new Date();
-  const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-  for (const r of (settings.load().reminders || [])) {
-    if (r.daily === hhmm) {
-      sock.sendMessage(r.jid, { text: '⏰ *Daily Reminder*\n' + r.text }).catch(() => {});
-    }
-  }
-}, 60000);
-
 // ---------- message helpers ----------
 function getText(msg) {
   const m = msg.message;
@@ -304,26 +275,8 @@ async function handleMessage(sock, msg, flags) {
       }
     }
 
-    // Numbered replies: "1".."5" within 10 min of .menu shows that category;
-    // "1"/"2" within 15 min of .song/.video downloads that choice.
-    // If both are pending, the most recently created one wins "1"/"2"
-    // ("3".."5" can only be a menu reply, so it falls through to the menu).
-    const dlPending = peekPending(jid);
+    // Numbered replies: "1".."3" within 10 min of .menu shows that category.
     const menuKey = categoryForNumber(jid, text);
-    const menuAt = menuPendingAt(jid);
-    const isDlNum = /^\s*[12]\s*$/.test(text);
-    if (dlPending && menuKey && menuAt !== null) {
-      if (dlPending.createdAt >= menuAt) {
-        if (isDlNum) { await handleDownloadChoice(sock, jid, msg, dlPending, text.trim()); return; }
-      } else {
-        const catText = categoryText(menuKey);
-        if (catText) { await sock.sendMessage(jid, { text: catText }, { quoted: msg }); }
-        return;
-      }
-    } else if (dlPending && isDlNum) {
-      await handleDownloadChoice(sock, jid, msg, dlPending, text.trim());
-      return;
-    }
     if (menuKey) {
       const catText = categoryText(menuKey);
       if (catText) { await sock.sendMessage(jid, { text: catText }, { quoted: msg }); }
@@ -371,24 +324,6 @@ async function handleParticipants(sock, update) {
   }
 }
 
-// ---------- poll votes ----------
-function handlePollUpdate(msg) {
-  try {
-    const upd = msg.message && msg.message.pollUpdateMessage;
-    if (!upd) return;
-    const jid = msg.key.remoteJid;
-    const poll = toolsCmds._polls[jid];
-    if (!poll) return;
-    const voter = msg.key.participant || msg.key.remoteJid;
-    const opts = (upd.vote && upd.vote.selectedOptions) || [];
-    poll.votes[voter] = opts.map(o => {
-      if (typeof o === 'number') return o;
-      const idx = poll.options.indexOf(o);
-      return idx >= 0 ? idx : 0;
-    });
-  } catch {}
-}
-
 // ---------- connect ----------
 async function connect() {
   if (connectInProgress) return;
@@ -429,7 +364,6 @@ async function connect() {
       statusInfo.lastOpenAt = Date.now();
       logLine('✅ Malith-MD connected as ' + (sock.user && sock.user.id));
       console.log('🌐 Pairing site: http://localhost:' + config.port);
-      scheduleReminders();
       // Tell the owner the bot is online — only when freshly linked/paired
       // in this run (wasRegistered was false at start). Restarts and
       // reconnects with an existing session stay silent.
@@ -437,11 +371,8 @@ async function connect() {
         connectMsgSent = true;
         const msg =
           '🤖 *Malith-MD Successfully Connected!* 🫶✨\n\n' +
-          '📌 *Prefix:* [ . ]\n' +
-          '⚙️ *Settings:* .settings\n\n' +
-          '➤ Use *.menu* to view commands\n' +
-          '➤ Use *.cinesub <name>* for Movies\n' +
-          '➤ Use *.cinetv <name>* for TV Shows\n\n' +
+          '📌 *Prefix:* [ . ]\n\n' +
+          '➤ Use *.menu* to view commands\n\n' +
           '> ⚡ *Powered By:* Malith Nirmal';
         try { await sock.sendMessage(config.ownerNumber + '@s.whatsapp.net', { text: msg }); } catch {}
       }
@@ -475,7 +406,19 @@ async function connect() {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const msg of messages) {
-      if (msg.message && msg.message.pollUpdateMessage) { handlePollUpdate(msg); continue; }
+      // Anti-edit / anti-delete: protocol messages (edit/revoke) are
+      // handled by antiguard and never reach the command router.
+      if (msg.message && msg.message.protocolMessage) {
+        await antiguard.handleProtocol(sock, msg);
+        continue;
+      }
+      // View-once messages: resend the media as a normal message.
+      if (msg.message && (msg.message.viewOnceMessage || msg.message.viewOnceMessageV2)) {
+        await antiguard.handleViewOnce(sock, msg);
+        continue;
+      }
+      // Store group messages so a later edit/delete can be recovered.
+      antiguard.storeMessage(msg);
       // Group admin flags (bot admin? sender admin?) for group commands.
       const flags = { isBotAdmin: false, senderIsAdmin: false };
       const jid = msg.key && msg.key.remoteJid;
@@ -492,6 +435,11 @@ async function connect() {
       }
       await handleMessage(sock, msg, flags);
     }
+  });
+
+  // Message edits also arrive as update events.
+  sock.ev.on('messages.update', (updates) => {
+    antiguard.handleUpdate(sock, updates).catch(() => {});
   });
 
   sock.ev.on('group-participants.update', (update) => handleParticipants(sock, update));

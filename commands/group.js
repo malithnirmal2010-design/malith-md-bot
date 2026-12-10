@@ -290,6 +290,28 @@ export default {
     }
   },
 
+  async antiedit(ctx) {
+    if (needAdmin(ctx)) return;
+    const v = (ctx.args[0] || '').toLowerCase();
+    if (!['on', 'off'].includes(v)) {
+      await ctx.reply('Usage: @antiedit <on|off>');
+      return;
+    }
+    settings.setGroup(ctx.jid, 'antiedit', v === 'on');
+    await ctx.reply('✅ Antiedit: ' + v);
+  },
+
+  async antidelete(ctx) {
+    if (needAdmin(ctx)) return;
+    const v = (ctx.args[0] || '').toLowerCase();
+    if (!['on', 'off'].includes(v)) {
+      await ctx.reply('Usage: @antidelete <on|off>');
+      return;
+    }
+    settings.setGroup(ctx.jid, 'antidelete', v === 'on');
+    await ctx.reply('✅ Antidelete: ' + v);
+  },
+
   async gsettings(ctx) {
     if (needGroup(ctx)) return;
     const g = settings.groupSettings(ctx.jid);
@@ -298,7 +320,9 @@ export default {
       '◆ Welcome: ' + (g.welcome ? 'on' : 'off') + '\n' +
       '◆ Goodbye: ' + (g.goodbye ? 'on' : 'off') + '\n' +
       '◆ Antilink: ' + g.antilink + ' (' + g.antilinkAction + ')\n' +
-      '◆ Antispam: ' + (g.antispam ? 'on' : 'off')
+      '◆ Antispam: ' + (g.antispam ? 'on' : 'off') + '\n' +
+      '◆ Antiedit: ' + (g.antiedit !== false ? 'on' : 'off') + '\n' +
+      '◆ Antidelete: ' + (g.antidelete !== false ? 'on' : 'off')
     );
   },
 
