@@ -346,7 +346,7 @@ async function connect() {
     version,
     logger: pino({ level: 'silent' }),
     auth: state,
-    browser: Browsers.ubuntu('Chrome')
+    browser: Browsers.android('13')
   });
 
   sock.ev.on('creds.update', saveCreds);
