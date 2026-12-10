@@ -2,6 +2,7 @@
 // ctx: { sock, msg, jid, sender, senderName, args, text, isGroup, isOwner, reply, quoted }
 import config from '../config.js';
 import settings from '../lib/settings.js';
+import settingsPanel from '../lib/settingsPanel.js';
 import { runtime, memory, platform } from '../lib/utils.js';
 import menu from '../lib/menu.js';
 
@@ -49,6 +50,13 @@ export default {
       return;
     }
     await ctx.reply(text);
+  },
+
+  // #settings — settings panel (reply 1-7 within 10 min to toggle)
+  async settings(ctx) {
+    const err = settingsPanel.canUseSettings(ctx);
+    if (err) { await ctx.reply(err); return; }
+    await settingsPanel.sendSettings(ctx);
   },
 
   // #getdp — profile picture of the replied user (or yourself)

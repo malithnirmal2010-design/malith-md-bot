@@ -15,7 +15,8 @@ import qrcode from 'qrcode-terminal';
 
 import config from './config.js';
 import settings from './lib/settings.js';
-import { categoryForNumber, categoryText } from './lib/menu.js';
+import { categoryForNumber, categoryText, menuPendingAt } from './lib/menu.js';
+import settingsPanel from './lib/settingsPanel.js';
 import antiguard from './lib/antiguard.js';
 import { jidToNumber, isOwner, isGroup } from './lib/utils.js';
 import { createPairingServer } from './server/pairing.js';
@@ -276,7 +277,18 @@ async function handleMessage(sock, msg, flags) {
       }
     }
 
-    // Numbered replies: "1".."3" within 10 min of #menu shows that category.
+    // Numbered replies: the panel sent last in this chat wins.
+    // "1".."7" within 10 min of #settings toggles that setting;
+    // "1".."3" within 10 min of #menu shows that category.
+    const setAt = settingsPanel.settingsPendingAt(jid);
+    const menuAt = menuPendingAt(jid);
+    if (setAt && (!menuAt || setAt >= menuAt)) {
+      const ctx0 = makeCtx(sock, msg, jid, sender, senderName, [], text, {
+        isGroup: isGrp, isOwner: owner,
+        isBotAdmin: flags.isBotAdmin, senderIsAdmin: flags.senderIsAdmin
+      });
+      if (await settingsPanel.handleSettingsNumber(ctx0, text)) return;
+    }
     const menuKey = categoryForNumber(jid, text);
     if (menuKey) {
       const catText = categoryText(menuKey);
@@ -413,7 +425,9 @@ async function connect() {
         await antiguard.handleProtocol(sock, msg);
         continue;
       }
-      // View-once messages: resend the media as a normal message.
+      // View-once messages: only recorded (incoming only) so a later
+      // #vv can find them. There is NO auto-resend — #vv is the only
+      // trigger, and the media goes to the owner's private chat.
       // isViewOnceMessage unwraps ephemeralMessage, so view-once
       // wrapped in disappearing-message envelopes counts too.
       if (msg.message && antiguard.isViewOnceMessage(msg.message)) {
