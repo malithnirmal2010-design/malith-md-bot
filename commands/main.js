@@ -5,27 +5,18 @@
 import config from '../config.js';
 import { runtime, memory, platform, pairSiteUrl } from '../lib/utils.js';
 
-// "I ❤️ U" block art, stacked vertically like the reference video
-// (I on top, heart in the middle, U below). Each letter is 6 rows;
-// every row is a fixed width so the shapes stay aligned in WhatsApp.
-const LOVEYOU_I = ['███████', '   █   ', '   █   ', '   █   ', '   █   ', '███████'];
-const LOVEYOU_HEART = [' ██   ██', '████████', '████████', ' ██████ ', '  ████  ', '   ██   '];
-const LOVEYOU_U = ['█     █', '█     █', '█     █', '█     █', '█     █', ' █████ '];
+// #loveyou — loading/progress animation, exactly as Malith pasted it
+// (2026-12-11). The line is the fancy math-script "I love you" +
+// emojis + percentage. The handler sends it with 01%, then edits the
+// same message counting up to 100% (two-digit formatting throughout,
+// 250 ms between edits, so the whole count takes ~25 s). The final
+// frame stays at 100% — no extra lines, no art, no name. If an edit
+// fails, the loop stops and the last good version stays. Anyone can
+// use it; it replies only in the chat where it was typed.
+const LOVEYOU_LINE = '𝐼 𝓁𝑜𝓋𝑒 𝓎𝑜𝓊 🥺💐❤️‍🩹🖇️';
 
-// Frames for the #loveyou animation: the art builds up bit by bit,
-// like the reference video, then the text lines appear. Frame 0 is
-// sent as a new message; the rest are edits of that same message.
-function loveyouFrames(loveLine) {
-  const art = [...LOVEYOU_I, ...LOVEYOU_HEART, ...LOVEYOU_U];
-  const full = art.join('\n');
-  return [
-    LOVEYOU_I.join('\n'),
-    [...LOVEYOU_I, ...LOVEYOU_HEART.slice(0, 3)].join('\n'),
-    [...LOVEYOU_I, ...LOVEYOU_HEART].join('\n'),
-    [...LOVEYOU_I, ...LOVEYOU_HEART, ...LOVEYOU_U.slice(0, 3)].join('\n'),
-    full,
-    full + '\n' + loveLine + '\n🎀 TRUE LOVE 💖'
-  ];
+function loveyouFrame(n) {
+  return LOVEYOU_LINE + String(n).padStart(2, '0') + '%';
 }
 
 export default {
@@ -101,25 +92,19 @@ export default {
     );
   },
 
-  // #loveyou [name] — animated "I ❤️ U" block art. Sends the first
-  // frame, then edits that same message step by step until the full
-  // art + "I ❤️ YOU [NAME]" + "TRUE LOVE" lines are showing. If an
-  // edit fails, the last good version stays — no extra messages.
-  // Anyone can use it; it replies only in the chat where it was typed.
+  // #loveyou — loading animation: send "…01%", then edit the same
+  // message counting up 02% … 100%. Final frame stays at 100%.
   async loveyou(ctx) {
-    const name = ctx.args.join(' ').trim().toUpperCase();
-    const loveLine = name ? '✨ I ❤️ YOU ' + name + ' ✨' : '✨ I ❤️ YOU ✨';
-    const frames = loveyouFrames(loveLine);
     let sent;
     try {
-      sent = await ctx.reply(frames[0]);
+      sent = await ctx.reply(loveyouFrame(1));
     } catch {
       return;
     }
-    for (let i = 1; i < frames.length; i++) {
-      await new Promise(r => setTimeout(r, 600));
+    for (let n = 2; n <= 100; n++) {
+      await new Promise(r => setTimeout(r, 250));
       try {
-        await ctx.sock.sendMessage(ctx.jid, { text: frames[i], edit: sent.key });
+        await ctx.sock.sendMessage(ctx.jid, { text: loveyouFrame(n), edit: sent.key });
       } catch {
         break;
       }
