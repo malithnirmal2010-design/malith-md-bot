@@ -47,7 +47,7 @@
     radial-gradient(500px 400px at 90% 10%, rgba(34,211,238,.16), transparent 60%),
     var(--bg); }
   a { color: var(--green); text-decoration: none; }
-  .wrap { max-width: 480px; margin: 0 auto; padding: 0 16px 40px; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 0 16px 40px; position: relative; z-index: 1; }
 
   /* iPhone-like glass: frosted translucent panels */
   .glass { background: rgba(16,31,22,.55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.12); }
@@ -125,9 +125,32 @@
   details summary { cursor: pointer; font-weight: bold; }
   details p { color: var(--muted); line-height: 1.6; margin: 8px 0 0; }
   footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 36px; line-height: 1.7; }
+
+  /* Floating name letters (M A L I T H) — decorative only, behind all content */
+  .float-letters { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .float-letter { position: absolute; font-weight: 800; line-height: 1; color: rgba(74,222,128,.16); text-shadow: 0 0 18px rgba(34,197,94,.30); pointer-events: none; user-select: none; animation: drift var(--dur, 12s) ease-in-out var(--delay, 0s) infinite; }
+  html[data-theme="light"] .float-letter { color: rgba(21,128,61,.16); text-shadow: 0 0 18px rgba(22,163,74,.25); }
+  @keyframes drift {
+    0%, 100% { transform: translate(0, 0) rotate(var(--rot, 0deg)); }
+    25% { transform: translate(var(--dx, 12px), calc(var(--dy, -14px) * -1)) rotate(calc(var(--rot, 0deg) + 4deg)); }
+    50% { transform: translate(calc(var(--dx, 12px) * -1), var(--dy, -14px)) rotate(calc(var(--rot, 0deg) - 3deg)); }
+    75% { transform: translate(calc(var(--dx, 12px) * .5), calc(var(--dy, -14px) * .5)) rotate(calc(var(--rot, 0deg) + 2deg)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .float-letter { animation: none; }
+  }
 </style>
 </head>
 <body>
+<!-- Floating name letters: M A L I T H, decorative only -->
+<div class="float-letters" aria-hidden="true">
+  <span class="float-letter" style="top: 9%; left: 5%; font-size: 46px; --dx: 14px; --dy: -18px; --rot: -8deg; --dur: 13s; --delay: 0s;">M</span>
+  <span class="float-letter" style="top: 20%; right: 4%; font-size: 30px; --dx: -12px; --dy: 16px; --rot: 6deg; --dur: 11s; --delay: -3s;">A</span>
+  <span class="float-letter" style="top: 43%; left: 2%; font-size: 56px; --dx: 16px; --dy: 12px; --rot: -5deg; --dur: 15s; --delay: -6s;">L</span>
+  <span class="float-letter" style="top: 57%; right: 3%; font-size: 26px; --dx: -10px; --dy: -14px; --rot: 10deg; --dur: 10s; --delay: -2s;">I</span>
+  <span class="float-letter" style="top: 74%; left: 7%; font-size: 38px; --dx: 12px; --dy: 18px; --rot: -10deg; --dur: 14s; --delay: -8s;">T</span>
+  <span class="float-letter" style="top: 87%; right: 6%; font-size: 50px; --dx: -16px; --dy: -12px; --rot: 7deg; --dur: 12s; --delay: -5s;">H</span>
+</div>
 <header>
   <div class="nav">
     <div class="logo">🌟 Malith<span>-MD</span></div>
