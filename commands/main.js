@@ -67,5 +67,14 @@ export default {
     } catch {
       await ctx.reply('❌ No profile picture found for this user.');
     }
+  },
+
+  // #jid — JIDs of this chat and the sender (for config/debugging)
+  async jid(ctx) {
+    await ctx.reply(
+      '🆔 *JID*\n' +
+      'Chat: ' + ctx.jid + '\n' +
+      'Sender: ' + ctx.sender
+    );
   }
 };

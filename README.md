@@ -4,7 +4,7 @@
 **Owner:** Malith Nirmal
 **Version:** 2.0.0
 
-Baileys (WhatsApp Web multi-device) පාවිච්චි කරලා හදපු public WhatsApp bot එකක්. අනිත් අයට site එකෙන් pair කරගන්න පුළුවන්. Commands 37ක් තියෙනවා — Main 5, Group 31, Tools 1. Download commands අයින් කරලා තියෙන්නේ — free host එකේ ඒවා වැඩ කරන්නේ නැති නිසා. ඒ වෙනුවට antiedit, antidelete, view-once (vv) තියෙනවා.
+Baileys (WhatsApp Web multi-device) පාවිච්චි කරලා හදපු public WhatsApp bot එකක්. අනිත් අයට site එකෙන් pair කරගන්න පුළුවන්. Commands 38ක් තියෙනවා — Main 6, Group 31, Tools 1. Download commands අයින් කරලා තියෙන්නේ — free host එකේ ඒවා වැඩ කරන්නේ නැති නිසා. ඒ වෙනුවට antiedit, antidelete, view-once (vv) තියෙනවා.
 
 ---
 
