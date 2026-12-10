@@ -175,6 +175,7 @@ function getQuoted(msg) {
     message: qm,
     type: type.replace('Message', ''),
     jid: ctxInfo.participant || null,
+    stanzaId: ctxInfo.stanzaId || null,
     rawType: type
   };
 }
@@ -413,7 +414,9 @@ async function connect() {
         continue;
       }
       // View-once messages: resend the media as a normal message.
-      if (msg.message && (msg.message.viewOnceMessage || msg.message.viewOnceMessageV2)) {
+      // isViewOnceMessage unwraps ephemeralMessage, so view-once
+      // wrapped in disappearing-message envelopes counts too.
+      if (msg.message && antiguard.isViewOnceMessage(msg.message)) {
         await antiguard.handleViewOnce(sock, msg);
         continue;
       }

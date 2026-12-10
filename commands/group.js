@@ -14,6 +14,14 @@ function needAdmin(ctx) {
   return false;
 }
 
+// #antiedit / #antidelete work in groups (group admin, as before) and
+// in private chats (owner only). Other group commands stay group-only.
+function needGuardAdmin(ctx) {
+  if (ctx.isGroup) return needAdmin(ctx);
+  if (!ctx.isOwner) { ctx.reply('⛔ Owner witharai meka use karanna puluwan.'); return true; }
+  return false;
+}
+
 function userJid(arg) {
   if (!arg) return null;
   const num = String(arg).replace(/[^0-9]/g, '');
@@ -291,7 +299,7 @@ export default {
   },
 
   async antiedit(ctx) {
-    if (needAdmin(ctx)) return;
+    if (needGuardAdmin(ctx)) return;
     const v = (ctx.args[0] || '').toLowerCase();
     if (!['on', 'off'].includes(v)) {
       await ctx.reply('Usage: #antiedit <on|off>');
@@ -302,7 +310,7 @@ export default {
   },
 
   async antidelete(ctx) {
-    if (needAdmin(ctx)) return;
+    if (needGuardAdmin(ctx)) return;
     const v = (ctx.args[0] || '').toLowerCase();
     if (!['on', 'off'].includes(v)) {
       await ctx.reply('Usage: #antidelete <on|off>');
