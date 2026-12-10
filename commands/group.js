@@ -1,6 +1,6 @@
 // GROUP commands (29) — prefix #
 // Most need the bot to be a group admin. Warns are kept in settings.json.
-import settings from '../lib/settings.js';
+// (settings come from ctx.settings — this bot's own store, never a singleton)
 
 function needGroup(ctx) {
   if (!ctx.isGroup) { ctx.reply('❌ Me command eka group ekaka witharai wada karanne.'); return true; }
@@ -28,8 +28,8 @@ function userJid(arg) {
   return num ? num + '@s.whatsapp.net' : null;
 }
 
-function getWarns(jid) {
-  const g = settings.groupSettings(jid);
+function getWarns(ctx, jid) {
+  const g = ctx.settings.groupSettings(jid);
   g.warns = g.warns || {};
   return g.warns;
 }
@@ -205,7 +205,7 @@ export default {
       await ctx.reply('Usage: #antilink <wa|all|off>');
       return;
     }
-    settings.setGroup(ctx.jid, 'antilink', v);
+    ctx.settings.setGroup(ctx.jid, 'antilink', v);
     await ctx.reply('✅ Antilink: ' + v);
   },
 
@@ -216,7 +216,7 @@ export default {
       await ctx.reply('Usage: #antilinkact <delete|warn>');
       return;
     }
-    settings.setGroup(ctx.jid, 'antilinkAction', v);
+    ctx.settings.setGroup(ctx.jid, 'antilinkAction', v);
     await ctx.reply('✅ Antilink action: ' + v);
   },
 
@@ -227,7 +227,7 @@ export default {
       await ctx.reply('Usage: #antispam <on|off>');
       return;
     }
-    settings.setGroup(ctx.jid, 'antispam', v === 'on');
+    ctx.settings.setGroup(ctx.jid, 'antispam', v === 'on');
     await ctx.reply('✅ Antispam: ' + v);
   },
 
@@ -235,15 +235,15 @@ export default {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);
     if (!target) { await ctx.reply('Usage: #warn <@user>'); return; }
-    const warns = getWarns(ctx.jid);
+    const warns = getWarns(ctx, ctx.jid);
     const num = target.split('@')[0];
     warns[num] = (warns[num] || 0) + 1;
-    settings.save();
+    ctx.settings.save();
     await ctx.reply('⚠️ @' + num + ' — warns: ' + warns[num] + '/3');
     if (warns[num] >= 3) {
       await ctx.sock.groupParticipantsUpdate(ctx.jid, [target], 'remove');
       warns[num] = 0;
-      settings.save();
+      ctx.settings.save();
       await ctx.reply('🚫 @' + num + ' warns 3k wadi nisa group eken remove kala.');
     }
   },
@@ -252,15 +252,15 @@ export default {
     if (needAdmin(ctx)) return;
     const target = ctx.mentioned[0] || userJid(ctx.args[0]);
     if (!target) { await ctx.reply('Usage: #resetwarn <@user>'); return; }
-    const warns = getWarns(ctx.jid);
+    const warns = getWarns(ctx, ctx.jid);
     warns[target.split('@')[0]] = 0;
-    settings.save();
+    ctx.settings.save();
     await ctx.reply('✅ Warns reset kala.');
   },
 
   async warns(ctx) {
     if (needGroup(ctx)) return;
-    const warns = getWarns(ctx.jid);
+    const warns = getWarns(ctx, ctx.jid);
     const entries = Object.entries(warns).filter(([, n]) => n > 0);
     if (!entries.length) { await ctx.reply('⚠️ Warns thiyena kenek na.'); return; }
     await ctx.reply('⚠️ *Warns*\n\n' + entries.map(([n, c]) => '• @' + n + ': ' + c + '/3').join('\n'));
@@ -270,12 +270,12 @@ export default {
     if (needAdmin(ctx)) return;
     const mode = (ctx.args[0] || '').toLowerCase();
     if (mode === 'on' || mode === 'off') {
-      settings.setGroup(ctx.jid, 'welcome', mode === 'on');
+      ctx.settings.setGroup(ctx.jid, 'welcome', mode === 'on');
       await ctx.reply('✅ Welcome message: ' + mode);
     } else if (mode === 'set') {
       const text = ctx.args.slice(1).join(' ');
       if (!text) { await ctx.reply('Usage: #welcome set <text>'); return; }
-      settings.setGroup(ctx.jid, 'welcomeText', text);
+      ctx.settings.setGroup(ctx.jid, 'welcomeText', text);
       await ctx.reply('✅ Welcome text save kala.');
     } else {
       await ctx.reply('Usage: #welcome <on|off|set>');
@@ -286,12 +286,12 @@ export default {
     if (needAdmin(ctx)) return;
     const mode = (ctx.args[0] || '').toLowerCase();
     if (mode === 'on' || mode === 'off') {
-      settings.setGroup(ctx.jid, 'goodbye', mode === 'on');
+      ctx.settings.setGroup(ctx.jid, 'goodbye', mode === 'on');
       await ctx.reply('✅ Goodbye message: ' + mode);
     } else if (mode === 'set') {
       const text = ctx.args.slice(1).join(' ');
       if (!text) { await ctx.reply('Usage: #goodbye set <text>'); return; }
-      settings.setGroup(ctx.jid, 'goodbyeText', text);
+      ctx.settings.setGroup(ctx.jid, 'goodbyeText', text);
       await ctx.reply('✅ Goodbye text save kala.');
     } else {
       await ctx.reply('Usage: #goodbye <on|off|set>');
@@ -307,7 +307,7 @@ export default {
     }
     // Records the explicit choice, so the group-default migration never
     // turns this chat off again. Groups default off, private chats on.
-    settings.setAntiedit(ctx.jid, v === 'on');
+    ctx.settings.setAntiedit(ctx.jid, v === 'on');
     await ctx.reply('✅ Antiedit: ' + v);
   },
 
@@ -320,21 +320,21 @@ export default {
     }
     // Records the explicit choice, so the group-default migration never
     // turns this chat off again. Groups default off, private chats on.
-    settings.setAntidelete(ctx.jid, v === 'on');
+    ctx.settings.setAntidelete(ctx.jid, v === 'on');
     await ctx.reply('✅ Antidelete: ' + v);
   },
 
   async gsettings(ctx) {
     if (needGroup(ctx)) return;
-    const g = settings.groupSettings(ctx.jid);
+    const g = ctx.settings.groupSettings(ctx.jid);
     await ctx.reply(
       '⚙️ *Group Settings*\n\n' +
       '◆ Welcome: ' + (g.welcome ? 'on' : 'off') + '\n' +
       '◆ Goodbye: ' + (g.goodbye ? 'on' : 'off') + '\n' +
       '◆ Antilink: ' + g.antilink + ' (' + g.antilinkAction + ')\n' +
       '◆ Antispam: ' + (g.antispam ? 'on' : 'off') + '\n' +
-      '◆ Antiedit: ' + (settings.antieditEnabled(ctx.jid) ? 'on' : 'off') + '\n' +
-      '◆ Antidelete: ' + (settings.antideleteEnabled(ctx.jid) ? 'on' : 'off')
+      '◆ Antiedit: ' + (ctx.settings.antieditEnabled(ctx.jid) ? 'on' : 'off') + '\n' +
+      '◆ Antidelete: ' + (ctx.settings.antideleteEnabled(ctx.jid) ? 'on' : 'off')
     );
   },
 

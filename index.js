@@ -1,23 +1,21 @@
-// Malith-MD — main entry.
-// Connects to WhatsApp with Baileys (multi-device), serves the pairing
-// website, routes #commands, welcome/goodbye, antilink/antispam.
-import makeWASocket, {
-  useMultiFileAuthState,
-  fetchLatestWaWebVersion,
-  DisconnectReason,
+// Malith-MD — main entry (MULTI-SESSION).
+// One process runs the main bot + up to 2 guest bots (maxBots in
+// config.js). Every socket and the per-bot connect/reconnect lifecycle
+// live in lib/sessionManager.js — this file owns the message router
+// (parameterized by bot), the pairing-website boot, and crash logging.
+// Each bot routes through its OWN settings / antiguard / menu /
+// settings-panel instances (ctx.settings etc.), so a guest bot's
+// #settings toggle never touches the main bot's settings, and #vv on
+// a guest sends to THAT guest owner's private chat only.
+import fs from 'node:fs';
+import {
   downloadContentFromMessage,
   getContentType,
-  jidNormalizedUser,
-  Browsers
+  jidNormalizedUser
 } from '@whiskeysockets/baileys';
-import pino from 'pino';
-import qrcode from 'qrcode-terminal';
 
 import config from './config.js';
-import settings from './lib/settings.js';
-import { categoryForNumber, categoryText, menuPendingAt } from './lib/menu.js';
-import settingsPanel from './lib/settingsPanel.js';
-import antiguard from './lib/antiguard.js';
+import { createSessionManager } from './lib/sessionManager.js';
 import { jidToNumber, isOwner, isGroup } from './lib/utils.js';
 import { createPairingServer } from './server/pairing.js';
 
@@ -27,52 +25,15 @@ import toolsCmds from './commands/tools.js';
 
 const ALL_COMMANDS = { ...mainCmds, ...groupCmds, ...toolsCmds };
 
-let sock = null;
-const sessions = new Set(); // numbers paired through the website
-let lastQR = null; // latest QR string from WhatsApp (for the site's QR option)
-
-// ---------- connection state / reconnect ----------
-// A failed link attempt can close the WhatsApp socket (and a logout
-// invalidates the session). Keep the bot able to recover on its own:
-// always reconnect, clear a logged-out session, and let the pairing
-// site trigger a reconnect + retry instead of failing with
-// "Connection Closed".
-import fs from 'node:fs';
-let connectionState = 'connecting'; // 'connecting' | 'open' | 'close'
-let reconnectTimer = null;
-let connectInProgress = false;
-let socketGen = 0; // bumped on every connect; stale sockets must not reconnect
-let socketStartedAt = Date.now();
-let connectMsgSent = false; // "Successfully Connected" goes to the owner only on a fresh pairing, never on restarts/reconnects
-
 // ---------- diagnostics ----------
 // Connection history + a log file, so a closed socket can be checked
 // from the host shell (the panel's live console stream does not work).
-const statusInfo = {
-  startedAt: Date.now(),
-  reconnects: 0,
-  lastClose: null, // { code, at }
-  lastOpenAt: null,
-  lastQrAt: null
-};
+// Per-bot connection lines are written by lib/sessionManager.js with
+// the bot number in brackets; this file writes process-level lines.
 function logLine(msg) {
   const line = new Date().toISOString() + ' ' + msg + '\n';
   try { fs.appendFileSync('./bot.log', line); } catch {}
   console.log(msg);
-}
-function getStatus() {
-  return {
-    bot: 'Malith-MD',
-    uptimeSec: Math.floor((Date.now() - statusInfo.startedAt) / 1000),
-    connectionState,
-    socketAgeSec: Math.floor((Date.now() - socketStartedAt) / 1000),
-    hasSocket: !!sock,
-    mongo: settings.mongoStatus(),
-    reconnects: statusInfo.reconnects,
-    lastClose: statusInfo.lastClose,
-    lastOpenAt: statusInfo.lastOpenAt,
-    lastQrAt: statusInfo.lastQrAt
-  };
 }
 
 // Record crashes / host stops in bot.log — the process has stopped
@@ -92,67 +53,6 @@ process.on('uncaughtException', (e) => logCrash('UNCAUGHT', e));
 process.on('unhandledRejection', (e) => logCrash('UNHANDLED REJECTION', e));
 process.on('SIGTERM', () => { try { logLine('SIGTERM received — host is stopping the process.'); } catch {} });
 process.on('SIGINT', () => { try { logLine('SIGINT received — stopping.'); } catch {} });
-
-// Pick a socket to issue the pairing code on. An unpaired socket
-// times out after ~3 min (code 408) and any code it issued dies with
-// it — so a code requested on a socket close to its timeout is often
-// dead before it is typed. But NEVER close a live socket to refresh
-// it: the 20:49 log showed the server kills a socket created right
-// after an explicit close with 401 within ~1.4s. So: use a live
-// socket younger than 2 min as-is; if it is older (or closed), wait
-// for the natural reconnect cycle to bring a fresh socket instead.
-async function ensureFreshSocket() {
-  const FRESH_MS = 120000;
-  const ageMs = Date.now() - socketStartedAt;
-  if (connectionState !== 'close' && sock && ageMs < FRESH_MS) return true;
-  if (connectionState === 'close' || !sock) {
-    await connect().catch((e) => console.error('Reconnect failed:', e.message));
-  } else {
-    // Old but live: wait for the natural 408 timeout + reconnect.
-    const startedAt = socketStartedAt;
-    for (let i = 0; i < 85; i++) {
-      await new Promise((r) => setTimeout(r, 2000));
-      if (socketStartedAt !== startedAt && connectionState !== 'close' && sock) return true;
-      if (connectionState === 'close' || !sock) break;
-    }
-    await connect().catch((e) => console.error('Reconnect failed:', e.message));
-  }
-  for (let i = 0; i < 20; i++) {
-    if (connectionState !== 'close' && sock) return true;
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  return connectionState !== 'close' && !!sock;
-}
-
-function scheduleReconnect(ms) {
-  if (reconnectTimer) return;
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    connect().catch((e) => {
-      console.error('Reconnect failed:', e.message);
-      scheduleReconnect(5000);
-    });
-  }, ms);
-}
-
-// Make sure the WhatsApp socket is usable. If it is closed, start a
-// fresh connection and wait a little for it to come up.
-async function ensureConnected() {
-  if (connectionState !== 'close' && sock) return true;
-  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-  await connect().catch((e) => console.error('Reconnect failed:', e.message));
-  for (let i = 0; i < 20; i++) {
-    if (connectionState !== 'close' && sock) return true;
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  return connectionState !== 'close' && !!sock;
-}
-
-// ---------- pairing website ----------
-const app = createPairingServer(() => sock, sessions, ensureConnected, () => lastQR, getStatus, ensureFreshSocket);
-app.listen(config.port, () => {
-  console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
-});
 
 // ---------- message helpers ----------
 function getText(msg) {
@@ -193,7 +93,14 @@ async function downloadQuoted(msg) {
   return Buffer.concat(chunks);
 }
 
-function makeCtx(sock, msg, jid, sender, senderName, args, body, flags) {
+// Command context. Everything bot-specific comes from the Bot object
+// that received the message — commands never touch a singleton:
+// ctx.settings is that bot's settings store, ctx.antiguard its
+// view-once/anti-edit state, ctx.menuState / ctx.settingsPanel its
+// numbered-reply state. ctx.sessions (the numbers with a bot) is kept
+// for compat.
+function makeCtx(bot, msg, jid, sender, senderName, args, body, flags) {
+  const sock = bot.sock;
   const quoted = getQuoted(msg);
   const ctxInfo = msg.message
     && msg.message.extendedTextMessage
@@ -204,7 +111,14 @@ function makeCtx(sock, msg, jid, sender, senderName, args, body, flags) {
     quoted,
     quotedJid: quoted ? quoted.jid : null,
     mentioned: (ctxInfo && ctxInfo.mentionedJid) || [],
-    sessions,
+    sessions: new Set(manager.bots.keys()),
+    settings: bot.settings,
+    ownerNumber: bot.ownerNumber,
+    botName: config.botName,
+    ownerName: bot.ownerName,
+    antiguard: bot.antiguard,
+    menuState: bot.menuState,
+    settingsPanel: bot.settingsPanel,
     isGroup: !!flags.isGroup,
     isOwner: !!flags.isOwner,
     isBotAdmin: !!flags.isBotAdmin,
@@ -215,8 +129,10 @@ function makeCtx(sock, msg, jid, sender, senderName, args, body, flags) {
 }
 
 // ---------- main message router ----------
-async function handleMessage(sock, msg, flags) {
+async function handleMessage(bot, msg, flags) {
   try {
+    const sock = bot.sock;
+    if (!sock) return;
     const jid = msg.key.remoteJid;
     if (!jid) return;
     const sender = msg.key.participant || jid;
@@ -224,7 +140,7 @@ async function handleMessage(sock, msg, flags) {
     // (In groups WhatsApp identifies senders by a hidden LID, not the phone
     // number, so checking the number here wrongly dropped the owner's messages.)
     const senderName = msg.pushName || sender.split('@')[0];
-    const s = settings.load();
+    const s = bot.settings.load();
     const prefix = s.prefix || config.prefix;
 
     // List / button replies from #menu: rowId looks like "#ping" or "#cat group".
@@ -236,10 +152,11 @@ async function handleMessage(sock, msg, flags) {
     if (!text) return;
 
     const isGrp = isGroup(jid);
-    // Owner = the linked account itself (fromMe), the owner number, or the
-    // owner's hidden group ID (LID) matching the bot's own LID.
+    // Owner = the linked account itself (fromMe), THIS bot's owner
+    // number, or the owner's hidden group ID (LID) matching the bot's
+    // own LID. A guest bot's owner is its own number, never Malith's.
     const ownerLid = sock.user && sock.user.lid;
-    const owner = msg.key.fromMe || isOwner(sender, config.ownerNumber)
+    const owner = msg.key.fromMe || isOwner(sender, bot.ownerNumber)
       || (!!ownerLid && jidNormalizedUser(sender) === jidNormalizedUser(ownerLid));
     // (Incoming-message logging was removed 2026-12-09: it wrote every
     // message's text to bot.log. Connection open/close lines are still
@@ -250,7 +167,7 @@ async function handleMessage(sock, msg, flags) {
 
     // ----- group guards: antilink / antispam -----
     if (isGrp) {
-      const g = settings.groupSettings(jid);
+      const g = bot.settings.groupSettings(jid);
       const lower = text.toLowerCase();
       const hasLink = /https?:\/\/|chat\.whatsapp\.com|wa\.me\//.test(lower);
       if (g.antilink !== 'off' && hasLink) {
@@ -259,7 +176,7 @@ async function handleMessage(sock, msg, flags) {
         if (!isWaOnly || isWaLink) {
           try { await sock.sendMessage(jid, { delete: msg.key }); } catch {}
           if (g.antilinkAction === 'warn') {
-            const ctx = makeCtx(sock, msg, jid, sender, senderName, ['@' + sender.split('@')[0]], '', {
+            const ctx = makeCtx(bot, msg, jid, sender, senderName, ['@' + sender.split('@')[0]], '', {
               isGroup: true, isOwner: owner,
               isBotAdmin: flags.isBotAdmin, senderIsAdmin: flags.senderIsAdmin
             });
@@ -280,18 +197,20 @@ async function handleMessage(sock, msg, flags) {
     // Numbered replies: the panel sent last in this chat wins.
     // "1".."7" within 10 min of #settings toggles that setting;
     // "1".."3" within 10 min of #menu shows that category.
-    const setAt = settingsPanel.settingsPendingAt(jid);
-    const menuAt = menuPendingAt(jid);
+    // Each bot tracks its own panels, so two bots in the same chat
+    // never collide.
+    const setAt = bot.settingsPanel.settingsPendingAt(jid);
+    const menuAt = bot.menuState.menuPendingAt(jid);
     if (setAt && (!menuAt || setAt >= menuAt)) {
-      const ctx0 = makeCtx(sock, msg, jid, sender, senderName, [], text, {
+      const ctx0 = makeCtx(bot, msg, jid, sender, senderName, [], text, {
         isGroup: isGrp, isOwner: owner,
         isBotAdmin: flags.isBotAdmin, senderIsAdmin: flags.senderIsAdmin
       });
-      if (await settingsPanel.handleSettingsNumber(ctx0, text)) return;
+      if (await bot.settingsPanel.handleSettingsNumber(ctx0, text)) return;
     }
-    const menuKey = categoryForNumber(jid, text);
+    const menuKey = bot.menuState.categoryForNumber(jid, text);
     if (menuKey) {
-      const catText = categoryText(menuKey);
+      const catText = bot.menuState.categoryText(menuKey);
       if (catText) { await sock.sendMessage(jid, { text: catText }, { quoted: msg }); }
       return;
     }
@@ -306,7 +225,7 @@ async function handleMessage(sock, msg, flags) {
     const handler = ALL_COMMANDS[cmd];
     if (!handler) return;
 
-    const ctx = makeCtx(sock, msg, jid, sender, senderName, args, body, {
+    const ctx = makeCtx(bot, msg, jid, sender, senderName, args, body, {
       isGroup: isGrp, isOwner: owner,
       isBotAdmin: flags.isBotAdmin, senderIsAdmin: flags.senderIsAdmin
     });
@@ -317,10 +236,12 @@ async function handleMessage(sock, msg, flags) {
 }
 
 // ---------- group join / leave ----------
-async function handleParticipants(sock, update) {
+async function handleParticipants(bot, update) {
   try {
+    const sock = bot.sock;
+    if (!sock) return;
     const { id, participants, action } = update;
-    const g = settings.groupSettings(id);
+    const g = bot.settings.groupSettings(id);
     for (const p of participants) {
       const name = p.split('@')[0];
       if (action === 'add' && g.welcome) {
@@ -337,138 +258,30 @@ async function handleParticipants(sock, update) {
   }
 }
 
-// ---------- connect ----------
-async function connect() {
-  if (connectInProgress) return;
-  connectInProgress = true;
-  connectionState = 'connecting';
-  socketStartedAt = Date.now();
-  const gen = ++socketGen;
-  try {
-  const { state, saveCreds } = await useMultiFileAuthState(config.sessionDir);
-  // Was this session already paired when the process started? If yes,
-  // a later "open" is just a restart/reconnect — no connected message.
-  // If no, this run is a fresh pairing, so "open" means newly linked.
-  const wasRegistered = !!state.creds.registered;
-  const { version } = await fetchLatestWaWebVersion();
-  console.log('🔌 Malith-MD v' + config.version + ' starting... (Baileys ' + version.join('.') + ')');
-  logLine('🔌 Malith-MD starting (Baileys ' + version.join('.') + ')');
-
-  sock = makeWASocket({
-    version,
-    logger: pino({ level: 'silent' }),
-    auth: state,
-    browser: Browsers.android('13')
-  });
-
-  sock.ev.on('creds.update', saveCreds);
-
-  sock.ev.on('connection.update', async (update) => {
-    const { connection, lastDisconnect, qr } = update;
-    if (connection) connectionState = connection;
-    if (qr) {
-      lastQR = qr;
-      statusInfo.lastQrAt = Date.now();
-      console.log('📱 QR code — WhatsApp > Linked Devices > Link a device > scan:');
-      qrcode.generate(qr, { small: true });
-      console.log('...or use the pairing site: http://localhost:' + config.port + ' (number eka dala 8-digit code eka ganna)');
-    }
-    if (connection === 'open') {
-      statusInfo.lastOpenAt = Date.now();
-      logLine('✅ Malith-MD connected as ' + (sock.user && sock.user.id));
-      console.log('🌐 Pairing site: http://localhost:' + config.port);
-      // Tell the owner the bot is online — only when freshly linked/paired
-      // in this run (wasRegistered was false at start). Restarts and
-      // reconnects with an existing session stay silent.
-      if (!connectMsgSent && !wasRegistered && config.ownerNumber) {
-        connectMsgSent = true;
-        const msg =
-          '🤖 *Malith-MD Successfully Connected!* 🫶✨\n\n' +
-          '📌 *Prefix:* [ # ]\n\n' +
-          '➤ Use *#menu* to view commands\n\n' +
-          '> ⚡ *Powered By:* Malith Nirmal';
-        try { await sock.sendMessage(config.ownerNumber + '@s.whatsapp.net', { text: msg }); } catch {}
-      }
-    }
-    if (connection === 'close') {
-      const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output
-        ? lastDisconnect.error.output.statusCode
-        : 0;
-      statusInfo.lastClose = { code, at: Date.now() };
-      statusInfo.reconnects++;
-      logLine('❌ Connection closed (code ' + code + '). Reconnecting in 5s... (reconnect #' + statusInfo.reconnects + ')');
-      if (gen !== socketGen) return; // stale socket (replaced) — do not reconnect
-      if (code === DisconnectReason.loggedOut) {
-        // Logged out = session is dead. Clear it so the next connect
-        // starts fresh and can be paired again, instead of staying
-        // stuck on "Connection Closed" forever. Recreate the folder
-        // in the same step: Baileys' saveCreds writes into it, and
-        // deleting the folder crashed the process with ENOENT.
-        console.log('⚠️ Logged out — session eka clear karala ayeth pair karanna puluwan widiyata hadanawa.');
-        try {
-          fs.rmSync(config.sessionDir, { recursive: true, force: true });
-          fs.mkdirSync(config.sessionDir, { recursive: true });
-        } catch (e) {
-          console.log('Session clear karanna ba: ' + e.message);
-        }
-      }
-      scheduleReconnect(5000);
-    }
-  });
-
-  sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
-    for (const msg of messages) {
-      // Anti-edit / anti-delete: protocol messages (edit/revoke) are
-      // handled by antiguard and never reach the command router.
-      if (msg.message && msg.message.protocolMessage) {
-        await antiguard.handleProtocol(sock, msg);
-        continue;
-      }
-      // View-once messages: only recorded (incoming only) so a later
-      // #vv can find them. There is NO auto-resend — #vv is the only
-      // trigger, and the media goes to the owner's private chat.
-      // isViewOnceMessage unwraps ephemeralMessage, so view-once
-      // wrapped in disappearing-message envelopes counts too.
-      if (msg.message && antiguard.isViewOnceMessage(msg.message)) {
-        await antiguard.handleViewOnce(sock, msg);
-        continue;
-      }
-      // Store group messages so a later edit/delete can be recovered.
-      antiguard.storeMessage(msg);
-      // Group admin flags (bot admin? sender admin?) for group commands.
-      const flags = { isBotAdmin: false, senderIsAdmin: false };
-      const jid = msg.key && msg.key.remoteJid;
-      if (jid && isGroup(jid)) {
-        try {
-          const meta = await sock.groupMetadata(jid);
-          const me = jidNormalizedUser(sock.user.id);
-          const sender = msg.key.participant || jid;
-          const meEntry = meta.participants.find(p => jidNormalizedUser(p.id) === me);
-          const senderEntry = meta.participants.find(p => jidNormalizedUser(p.id) === jidNormalizedUser(sender));
-          flags.isBotAdmin = !!(meEntry && meEntry.admin);
-          flags.senderIsAdmin = !!(senderEntry && senderEntry.admin);
-        } catch {}
-      }
-      await handleMessage(sock, msg, flags);
-    }
-  });
-
-  // Message edits also arrive as update events.
-  sock.ev.on('messages.update', (updates) => {
-    antiguard.handleUpdate(sock, updates).catch(() => {});
-  });
-
-  sock.ev.on('group-participants.update', (update) => handleParticipants(sock, update));
-  } finally {
-    connectInProgress = false;
-  }
+// Router callbacks injected into the session manager: the manager
+// owns the sockets and calls these when a message / participant
+// update arrives on any bot. (The manager already ran storeMessage +
+// group-admin flags + protocol/view-once branching before onMessage.)
+async function onMessage(bot, msg, flags) {
+  await handleMessage(bot, msg, flags);
 }
 
-// Sync settings with MongoDB first (if MONGODB_URI is set), then connect.
-settings.init().catch(() => {}).finally(() => {
-  connect().catch(e => {
-    console.error('Failed to start Malith-MD:', e);
-    process.exit(1);
-  });
+async function onParticipants(bot, update) {
+  await handleParticipants(bot, update);
+}
+
+// ---------- boot ----------
+// Create the manager (main bot + any guest bots from ./sessions/),
+// start connecting all of them, then serve the pairing website.
+const manager = createSessionManager({
+  maxBots: config.maxBots,
+  onMessage,
+  onParticipants
+});
+
+await manager.loadExistingBots();
+
+const app = createPairingServer(manager);
+app.listen(config.port, () => {
+  console.log('🌐 Pairing site running on port ' + config.port + ' — open / in your browser');
 });

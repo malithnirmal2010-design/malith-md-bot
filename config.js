@@ -15,6 +15,10 @@ export default {
   mode: 'public',
   // Where Baileys keeps the login session (NEVER share this folder)
   sessionDir: './session',
+  // Multi-session: guest bots each get ./sessions/<number>/ and the
+  // process runs at most maxBots bots (main + guests).
+  sessionsDir: './sessions',
+  maxBots: 3,
   // Menu image shown with #menu (upload menu.jpg to the repo root)
   menuImage: './menu.jpg'
 };

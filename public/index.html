@@ -109,6 +109,16 @@
   #qrbtn { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; font-size: 14px; cursor: pointer; }
   .warn { margin-top: 18px; font-size: 12px; color: var(--danger); text-align: center; line-height: 1.5; }
 
+  /* bots on this site */
+  .bots-list { display: grid; gap: 8px; margin-top: 14px; }
+  .bot-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(31,10,10,.55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px 14px; font-size: 14px; }
+  html[data-theme="light"] .bot-row { background: rgba(255,255,255,.65); border: 1px solid rgba(16,35,26,.1); }
+  .bot-row .bot-num { font-weight: bold; letter-spacing: .5px; }
+  .bot-row .bot-tag { font-size: 11px; color: var(--red); border: 1px solid var(--red); border-radius: 999px; padding: 2px 8px; margin-left: 6px; font-weight: bold; }
+  .bot-row .bot-state { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .bot-row .bot-state.on { color: #4ade80; }
+  #botsSlots { text-align: center; color: var(--muted); font-size: 13px; margin-top: 12px; }
+
   /* sections */
   section { margin-top: 34px; }
   section h2 { font-size: 21px; margin: 0 0 4px; text-align: center; }
@@ -233,6 +243,15 @@
     <p class="warn">⚠️ The site only asks for the pairing password above. Never share your WhatsApp password, SESSION_ID or creds.json with anyone.</p>
   </div>
 
+  <section id="bots">
+    <div class="card">
+      <h2>🤖 Bots on this site</h2>
+      <p class="sub">Bots currently running here — numbers are masked for privacy.</p>
+      <div class="bots-list" id="botsList"></div>
+      <p id="botsSlots">Loading bots...</p>
+    </div>
+  </section>
+
   <section id="features">
     <h2>Everything you need</h2>
     <p class="sec-sub">What Malith-MD has</p>
@@ -337,6 +356,72 @@ document.getElementById('password').addEventListener('input', function () {
 });
 loadQR();
 setInterval(loadQR, 20000);
+
+/* Bots on this site: shows masked numbers + state from GET /bots.
+   Only masked numbers from the server are ever rendered — no full
+   number appears anywhere on this page. */
+var slotsFull = false;
+function stateLabel(state) {
+  var s = String(state || '').toLowerCase();
+  if (s === 'open' || s === 'connected') return { text: 'Connected', on: true };
+  if (s === 'connecting' || s === 'starting') return { text: 'Connecting…', on: false };
+  if (s === 'close' || s === 'closed' || s === 'disconnected') return { text: 'Disconnected', on: false };
+  return { text: s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Unknown', on: false };
+}
+async function loadBots() {
+  var list = document.getElementById('botsList');
+  var slots = document.getElementById('botsSlots');
+  try {
+    const r = await fetch('/bots');
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Error');
+    list.innerHTML = '';
+    (data.bots || []).forEach(function (b) {
+      var row = document.createElement('div');
+      row.className = 'bot-row';
+      var left = document.createElement('span');
+      left.className = 'bot-num';
+      left.textContent = b.masked || b.number || '—';
+      if (b.isMain) {
+        var tag = document.createElement('span');
+        tag.className = 'bot-tag';
+        tag.textContent = 'MAIN';
+        left.appendChild(tag);
+      }
+      var st = stateLabel(b.state);
+      var right = document.createElement('span');
+      right.className = 'bot-state' + (st.on ? ' on' : '');
+      right.textContent = st.text;
+      row.appendChild(left);
+      row.appendChild(right);
+      list.appendChild(row);
+    });
+    var free = data.freeSlots;
+    var max = data.maxBots || 3;
+    slots.textContent = free + ' of ' + max + ' slots free';
+    slotsFull = (free === 0);
+    var numInput = document.getElementById('number');
+    var pwInput = document.getElementById('password');
+    var btn = document.getElementById('btn');
+    var err = document.getElementById('error');
+    if (slotsFull) {
+      numInput.disabled = true;
+      pwInput.disabled = true;
+      btn.disabled = true;
+      err.textContent = 'All bot slots are full — 3 bots are already running.';
+      err.style.display = 'block';
+    } else {
+      numInput.disabled = false;
+      pwInput.disabled = false;
+      btn.disabled = false;
+      err.style.display = 'none';
+    }
+  } catch (e) {
+    slots.textContent = 'Could not load bots right now.';
+  }
+}
+loadBots();
+setInterval(loadBots, 30000);
 </script>
 <script>
 async function getCode() {
@@ -366,7 +451,7 @@ async function getCode() {
     err.textContent = e.message;
     err.style.display = 'block';
   } finally {
-    btn.disabled = false;
+    btn.disabled = slotsFull;
     btn.textContent = 'Get Pairing Code';
   }
 }

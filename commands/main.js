@@ -1,10 +1,9 @@
 // MAIN commands (4) — prefix #
 // ctx: { sock, msg, jid, sender, senderName, args, text, isGroup, isOwner, reply, quoted }
+// Bot-specific state comes from ctx (ctx.settings / ctx.menuState /
+// ctx.settingsPanel) — this bot's own instances, never a singleton.
 import config from '../config.js';
-import settings from '../lib/settings.js';
-import settingsPanel from '../lib/settingsPanel.js';
 import { runtime, memory, platform } from '../lib/utils.js';
-import menu from '../lib/menu.js';
 
 export default {
   // #ping — speed test (real send round-trip to WhatsApp)
@@ -25,7 +24,7 @@ export default {
 
   // #alive — is the bot online?
   async alive(ctx) {
-    const s = settings.load();
+    const s = ctx.settings.load();
     await ctx.reply(
       '💚 *' + s.botName + ' is Alive!*\n\n' +
       '◆ Runtime: ' + runtime() + '\n' +
@@ -38,15 +37,15 @@ export default {
 
   // #menu — image + COMMANDS PANEL (numbered replies 1/2/3 pick a category)
   async menu(ctx) {
-    await menu.sendMenu(ctx.sock, ctx.jid, ctx.senderName);
+    await ctx.menuState.sendMenu(ctx.sock, ctx.jid, ctx.senderName);
   },
 
   // #cat <main|group|tools> — show one category
   async cat(ctx) {
     const key = (ctx.args[0] || '').toLowerCase();
-    const text = menu.categoryText(key);
+    const text = ctx.menuState.categoryText(key);
     if (!text) {
-      await ctx.reply('Usage: ' + settings.load().prefix + 'cat <main|group|tools>');
+      await ctx.reply('Usage: ' + ctx.settings.load().prefix + 'cat <main|group|tools>');
       return;
     }
     await ctx.reply(text);
@@ -54,9 +53,9 @@ export default {
 
   // #settings — settings panel (reply 1-7 within 10 min to toggle)
   async settings(ctx) {
-    const err = settingsPanel.canUseSettings(ctx);
+    const err = ctx.settingsPanel.canUseSettings(ctx);
     if (err) { await ctx.reply(err); return; }
-    await settingsPanel.sendSettings(ctx);
+    await ctx.settingsPanel.sendSettings(ctx);
   },
 
   // #getdp — profile picture of the replied user (or yourself)
