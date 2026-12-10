@@ -35,7 +35,7 @@ export default {
     );
   },
 
-  // .menu — image + COMMANDS PANEL + category list
+  // .menu — image + COMMANDS PANEL (numbered replies 1/2/3 pick a category)
   async menu(ctx) {
     await menu.sendMenu(ctx.sock, ctx.jid, ctx.senderName);
   },
