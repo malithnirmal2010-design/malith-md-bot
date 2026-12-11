@@ -181,6 +181,35 @@ export default {
     await setProfilePicture(ctx);
   },
 
+  // #setprefix <symbol> — OWNER-ONLY. Change this bot's command
+  // prefix, e.g. #setprefix . — takes effect at once, saved to this
+  // bot's settings (file + MongoDB) and kept across restarts (see
+  // prefixExplicit in lib/settings.js). One symbol only: . # ! / ; :
+  // - _ + = * ~ ^ $ % & ? , — no letters, digits, spaces or @.
+  // Unlisted (like #cat): the menu counts stay 42.
+  async setprefix(ctx) {
+    if (!ctx.isOwner) { await ctx.reply('❌ #setprefix is owner-only.'); return; }
+    const current = ctx.settings.load().prefix;
+    const arg = (ctx.args[0] || '');
+    const ALLOWED = '.#!/:;_-+=*~^$%&?,';
+    if (arg.length !== 1 || !ALLOWED.includes(arg)) {
+      await ctx.reply(
+        '❌ Usage: ' + current + 'setprefix <symbol>\n' +
+        'Allowed: . # ! / ; : - _ + = * ~ ^ $ % & ? ,'
+      );
+      return;
+    }
+    const old = current;
+    ctx.settings.set('prefix', arg);
+    ctx.settings.set('prefixExplicit', true);
+    await ctx.reply(
+      '✅ Prefix changed to \'' + arg + '\'\n' +
+      'Commands now start with \'' + arg + '\' — e.g. ' + arg + 'menu\n' +
+      'The old prefix \'' + old + '\' no longer works.\n' +
+      '© Malith-MD'
+    );
+  },
+
   // #jid — JIDs of this chat and the sender (for config/debugging)
   async jid(ctx) {
     await ctx.reply(
