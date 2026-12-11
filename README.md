@@ -4,7 +4,7 @@
 **Owner:** Malith Nirmal
 **Version:** 2.0.0
 
-Baileys (WhatsApp Web multi-device) පාවිච්චි කරලා හදපු public WhatsApp bot එකක්. අනිත් අයට site එකෙන් pair කරගන්න පුළුවන්. Commands 40ක් තියෙනවා — Main 7, Group 31, Tools 2. Download commands අයින් කරලා තියෙන්නේ — free host එකේ ඒවා වැඩ කරන්නේ නැති නිසා. ඒ වෙනුවට antiedit, antidelete, view-once (vv) තියෙනවා.
+Baileys (WhatsApp Web multi-device) පාවිච්චි කරලා හදපු public WhatsApp bot එකක්. අනිත් අයට site එකෙන් pair කරගන්න පුළුවන්. Commands 41ක් තියෙනවා — Main 7, Group 31, Tools 3. Download commands අයින් කරලා තියෙන්නේ — free host එකේ ඒවා වැඩ කරන්නේ නැති නිසා. ඒ වෙනුවට antiedit, antidelete, view-once (vv) තියෙනවා.
 
 ---
 
@@ -95,13 +95,15 @@ Prefix එක `#`.
 |---|---|
 | **Main** | `#menu` `#ping` `#alive` `#getdp` `#settings` `#jid` `#loveyou` |
 | **Group** | `#kick` `#add` `#promote` `#demote` `#mute` `#unmute` `#lock` `#unlock` `#setname` `#setdesc` `#link` `#revoke` `#tagall` `#hidetag` `#admins` `#groupinfo` `#requests` `#approve all` `#reject all` `#antilink` `#antilinkact` `#antispam` `#warn` `#resetwarn` `#warns` `#welcome` `#goodbye` `#gsettings` `#leave` `#antiedit` `#antidelete` |
-| **Tools** | `#vv` `#tostatus` |
+| **Tools** | `#vv` `#tostatus` `#ai` |
 
 Menu එකේ පෙනුම: image එකක් + COMMANDS PANEL එක (Runtime, Owner, Version, Memory, Platform) + "Reply with a number" + Select Category / Ping / Alive buttons. Menu එකෙන් පස්සේ 1, 2, 3 කියලා reply කරලා category එක බලන්න පුළුවන්.
 
 **Antiedit / Antidelete:** group එකක කවුරුහරි message එකක් edit කළොත් / delete කළොත්, bot එක original message එක ආපහු group එකට දානවා. Default on. `#antiedit off` / `#antidelete off` කියලා off කරන්න පුළුවන් (group admin විතරයි).
 
 **VV (view-once):** කවුරුහරි view-once photo/video එකක් දැම්මොත් bot එක ඒක සාමාන්‍ය message එකක් විදියට ආපහු දානවා. `#vv` කියලා view-once message එකට reply කරලත් ගන්න පුළුවන්.
+
+**AI (`#ai <question>`):** Google Gemini (free tier) එකෙන් උත්තර දෙනවා — ඕනෑම කෙනෙක්ට use කරන්න පුළුවන්. Key එක host එකේ Secret env var `GEMINI_API_KEY` විදියට set කරන්න ඕනේ — Google AI Studio (aistudio.google.com) එකෙන් free key එකක් හදාගන්න. Key එක code එකේ / chat එකේ දාන්න එපා. Model එක වෙනස් කරන්න ඕනේ නම් `GEMINI_MODEL` env var එකෙන් පුළුවන් (default `gemini-3.8-flash`).
 
 ---
 
