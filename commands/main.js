@@ -40,13 +40,15 @@ function shortError(e) {
 // 1. reply to a photo with #fullpp (uses ctx.downloadQuoted), or
 // 2. send a photo with caption #fullpp (the image is the message
 // itself — downloaded from ctx.msg.message.imageMessage).
-// The FULL photo is uploaded: its original ratio is kept (long side
-// at most 1280px) and passed as dimensions to updateProfilePicture,
-// so Baileys does NOT do its default 640x640 square centre-crop.
-// (WhatsApp's round avatar view still trims the edges — that is
-// WhatsApp itself, not the bot — but the stored picture is the full
-// photo.) If the size cannot be read, it falls back to Baileys'
-// default square behaviour instead of failing.
+// NOTE on "full": WhatsApp rejected a 720x1280 upload live with 406
+// "not-acceptable" (2026-12-11), while a 640x640 square works. The
+// rule is unproven — it may be "must be square" or "no side over
+// 640". Manu's bot sets a full DP as ONE single image (no composite
+// — Malith rejected the letterbox idea), so this tries the single
+// image fitted inside 640x640: the photo's own ratio is kept, the
+// long side is at most 640, and that is passed as dimensions. If
+// WhatsApp still answers not-acceptable, the server truly wants
+// square and only the square crop (or a letterbox) can work.
 // Only the owner may change the bot's DP — anyone else gets a refusal
 // and nothing is changed.
 // On failure the reply includes the actual error reason, so the
@@ -77,15 +79,16 @@ async function setProfilePicture(ctx) {
     await ctx.reply('❌ Photo eka download karanna ba.');
     return;
   }
-  // Full-frame dimensions: keep the photo's own ratio, scale the long
-  // side down to 1280 at most. Same ratio in, same ratio out, so the
-  // resize does not crop anything.
+  // Single image, fitted inside 640x640: keep the photo's own ratio,
+  // scale the long side down to 640 at most, never upscale. Same
+  // ratio in, same ratio out, so the resize does not crop anything.
+  // If the size cannot be read, fall back to Baileys' default square.
   let dimensions;
   try {
     const { default: sharp } = await import('sharp');
     const meta = await sharp(buffer).metadata();
     if (meta.width && meta.height) {
-      const scale = Math.min(1, 1280 / Math.max(meta.width, meta.height));
+      const scale = Math.min(1, 640 / Math.max(meta.width, meta.height));
       dimensions = {
         width: Math.max(1, Math.round(meta.width * scale)),
         height: Math.max(1, Math.round(meta.height * scale))
