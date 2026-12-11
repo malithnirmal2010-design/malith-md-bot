@@ -40,7 +40,13 @@ function shortError(e) {
 // 1. reply to a photo with #fullpp (uses ctx.downloadQuoted), or
 // 2. send a photo with caption #fullpp (the image is the message
 // itself — downloaded from ctx.msg.message.imageMessage).
-// The full photo is uploaded as-is; the bot does not crop it first.
+// The FULL photo is uploaded: its original ratio is kept (long side
+// at most 1280px) and passed as dimensions to updateProfilePicture,
+// so Baileys does NOT do its default 640x640 square centre-crop.
+// (WhatsApp's round avatar view still trims the edges — that is
+// WhatsApp itself, not the bot — but the stored picture is the full
+// photo.) If the size cannot be read, it falls back to Baileys'
+// default square behaviour instead of failing.
 // Only the owner may change the bot's DP — anyone else gets a refusal
 // and nothing is changed.
 // On failure the reply includes the actual error reason, so the
@@ -71,8 +77,25 @@ async function setProfilePicture(ctx) {
     await ctx.reply('❌ Photo eka download karanna ba.');
     return;
   }
+  // Full-frame dimensions: keep the photo's own ratio, scale the long
+  // side down to 1280 at most. Same ratio in, same ratio out, so the
+  // resize does not crop anything.
+  let dimensions;
   try {
-    await ctx.sock.updateProfilePicture(ctx.sock.user.id, buffer);
+    const { default: sharp } = await import('sharp');
+    const meta = await sharp(buffer).metadata();
+    if (meta.width && meta.height) {
+      const scale = Math.min(1, 1280 / Math.max(meta.width, meta.height));
+      dimensions = {
+        width: Math.max(1, Math.round(meta.width * scale)),
+        height: Math.max(1, Math.round(meta.height * scale))
+      };
+    }
+  } catch {
+    dimensions = undefined;
+  }
+  try {
+    await ctx.sock.updateProfilePicture(ctx.sock.user.id, buffer, dimensions);
     await ctx.reply('✅ Your profile picture updated successfully!\n© Malith-MD');
   } catch (e) {
     await ctx.reply('❌ Profile picture update karanna ba.\nError: ' + shortError(e));
