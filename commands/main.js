@@ -1,4 +1,4 @@
-// MAIN commands (7) — prefix #
+// MAIN commands (8) — prefix #
 // ctx: { sock, msg, jid, sender, senderName, args, text, isGroup, isOwner, reply, quoted }
 // Bot-specific state comes from ctx (ctx.settings / ctx.menuState /
 // ctx.settingsPanel) — this bot's own instances, never a singleton.
@@ -86,6 +86,17 @@ export default {
     try {
       const url = await ctx.sock.profilePictureUrl(target, 'image');
       await ctx.sock.sendMessage(ctx.jid, { image: { url }, caption: '🖼️ DP of ' + target.split('@')[0] + '\n© Malith-MD' });
+    } catch {
+      await ctx.reply('❌ No profile picture found for this user.');
+    }
+  },
+
+  // #fulldp — full-size profile picture of the replied user (or yourself)
+  async fulldp(ctx) {
+    const target = ctx.quotedJid || ctx.sender;
+    try {
+      const url = await ctx.sock.profilePictureUrl(target, 'image');
+      await ctx.sock.sendMessage(ctx.jid, { image: { url }, caption: '🖼️ Full DP of ' + target.split('@')[0] + '\n© Malith-MD' });
     } catch {
       await ctx.reply('❌ No profile picture found for this user.');
     }
