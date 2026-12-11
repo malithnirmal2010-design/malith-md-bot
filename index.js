@@ -22,6 +22,7 @@ import { createPairingServer } from './server/pairing.js';
 import mainCmds from './commands/main.js';
 import groupCmds from './commands/group.js';
 import toolsCmds from './commands/tools.js';
+import { reactToCommand } from './lib/reacts.js';
 
 const ALL_COMMANDS = { ...mainCmds, ...groupCmds, ...toolsCmds };
 
@@ -229,6 +230,11 @@ async function handleMessage(bot, msg, flags) {
       isGroup: isGrp, isOwner: owner,
       isBotAdmin: flags.isBotAdmin, senderIsAdmin: flags.senderIsAdmin
     });
+    // React to the command message (emoji that fits the command, ✅
+    // otherwise) — like other bots do. Fire and forget: reactToCommand
+    // catches its own errors, so a failed reaction never delays or
+    // breaks the command itself.
+    reactToCommand(sock, jid, msg, cmd);
     await handler(ctx);
   } catch (e) {
     console.error('Message handler error:', e.message);
