@@ -28,6 +28,13 @@ function loveyouList() {
   return lines.join('\n');
 }
 
+// Short error reason for bot replies — the owner asked to be told
+// the actual error when a command fails, so it can be fixed.
+function shortError(e) {
+  const m = String((e && e.message) || e || 'unknown error').replace(/\s+/g, ' ').trim();
+  return m.slice(0, 120);
+}
+
 // #fullpp / #fulldp shared action — OWNER-ONLY. Set THIS bot's own
 // profile picture to a photo. Two ways to give the photo:
 // 1. reply to a photo with #fullpp (uses ctx.downloadQuoted), or
@@ -36,30 +43,39 @@ function loveyouList() {
 // The full photo is uploaded as-is; the bot does not crop it first.
 // Only the owner may change the bot's DP — anyone else gets a refusal
 // and nothing is changed.
+// On failure the reply includes the actual error reason, so the
+// owner can report it and it can be fixed.
 async function setProfilePicture(ctx) {
   if (!ctx.isOwner) { await ctx.reply('❌ #fullpp is owner-only.'); return; }
+  const hasPhoto = (ctx.quoted && ctx.quoted.type === 'image')
+    || !!(ctx.msg && ctx.msg.message && ctx.msg.message.imageMessage);
+  if (!hasPhoto) {
+    await ctx.reply('❌ Reply to a photo with #fullpp, or send a photo with caption #fullpp.');
+    return;
+  }
   let buffer = null;
   try {
     if (ctx.quoted && ctx.quoted.type === 'image') {
       buffer = await ctx.downloadQuoted();
-    } else if (ctx.msg && ctx.msg.message && ctx.msg.message.imageMessage) {
+    } else {
       const stream = await downloadContentFromMessage(ctx.msg.message.imageMessage, 'image');
       const chunks = [];
       for await (const chunk of stream) chunks.push(chunk);
       buffer = Buffer.concat(chunks);
     }
-  } catch {
-    buffer = null;
+  } catch (e) {
+    await ctx.reply('❌ Photo eka download karanna ba.\nError: ' + shortError(e));
+    return;
   }
   if (!buffer || !buffer.length) {
-    await ctx.reply('❌ Reply to a photo with #fullpp, or send a photo with caption #fullpp.');
+    await ctx.reply('❌ Photo eka download karanna ba.');
     return;
   }
   try {
     await ctx.sock.updateProfilePicture(ctx.sock.user.id, buffer);
     await ctx.reply('✅ Your profile picture updated successfully!\n© Malith-MD');
-  } catch {
-    await ctx.reply('❌ Profile picture update karanna ba.');
+  } catch (e) {
+    await ctx.reply('❌ Profile picture update karanna ba.\nError: ' + shortError(e));
   }
 }
 
