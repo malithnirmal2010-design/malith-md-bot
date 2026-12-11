@@ -3,6 +3,7 @@
 // Bot-specific state comes from ctx (ctx.settings / ctx.menuState /
 // ctx.settingsPanel) — this bot's own instances, never a singleton.
 import config from '../config.js';
+import { downloadContentFromMessage } from '@whiskeysockets/baileys';
 import { runtime, memory, platform, pairSiteUrl } from '../lib/utils.js';
 
 // #loveyou — loading/progress animation, exactly as Malith pasted it
@@ -25,6 +26,41 @@ function loveyouList() {
   const lines = [];
   for (let n = 1; n <= 100; n++) lines.push(loveyouFrame(n));
   return lines.join('\n');
+}
+
+// #fullpp / #fulldp shared action — OWNER-ONLY. Set THIS bot's own
+// profile picture to a photo. Two ways to give the photo:
+// 1. reply to a photo with #fullpp (uses ctx.downloadQuoted), or
+// 2. send a photo with caption #fullpp (the image is the message
+// itself — downloaded from ctx.msg.message.imageMessage).
+// The full photo is uploaded as-is; the bot does not crop it first.
+// Only the owner may change the bot's DP — anyone else gets a refusal
+// and nothing is changed.
+async function setProfilePicture(ctx) {
+  if (!ctx.isOwner) { await ctx.reply('❌ #fullpp is owner-only.'); return; }
+  let buffer = null;
+  try {
+    if (ctx.quoted && ctx.quoted.type === 'image') {
+      buffer = await ctx.downloadQuoted();
+    } else if (ctx.msg && ctx.msg.message && ctx.msg.message.imageMessage) {
+      const stream = await downloadContentFromMessage(ctx.msg.message.imageMessage, 'image');
+      const chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      buffer = Buffer.concat(chunks);
+    }
+  } catch {
+    buffer = null;
+  }
+  if (!buffer || !buffer.length) {
+    await ctx.reply('❌ Reply to a photo with #fullpp, or send a photo with caption #fullpp.');
+    return;
+  }
+  try {
+    await ctx.sock.updateProfilePicture(ctx.sock.user.id, buffer);
+    await ctx.reply('✅ Your profile picture updated successfully!\n© Malith-MD');
+  } catch {
+    await ctx.reply('❌ Profile picture update karanna ba.');
+  }
 }
 
 export default {
@@ -91,15 +127,16 @@ export default {
     }
   },
 
-  // #fulldp — full-size profile picture of the replied user (or yourself)
+  // #fullpp / #fulldp — OWNER-ONLY. Set the bot's own profile picture
+  // to a photo: reply to a photo with #fullpp, or send a photo with
+  // caption #fullpp. The full photo is uploaded as-is (the bot does
+  // not crop it first). Both names run the same action.
+  async fullpp(ctx) {
+    await setProfilePicture(ctx);
+  },
+
   async fulldp(ctx) {
-    const target = ctx.quotedJid || ctx.sender;
-    try {
-      const url = await ctx.sock.profilePictureUrl(target, 'image');
-      await ctx.sock.sendMessage(ctx.jid, { image: { url }, caption: '🖼️ Full DP of ' + target.split('@')[0] + '\n© Malith-MD' });
-    } catch {
-      await ctx.reply('❌ No profile picture found for this user.');
-    }
+    await setProfilePicture(ctx);
   },
 
   // #jid — JIDs of this chat and the sender (for config/debugging)
